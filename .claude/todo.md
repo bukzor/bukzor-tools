@@ -75,3 +75,4 @@ a subtraction the owner may or may not want; none is a defect.
   - [ ] Flag an unanswered tip (the last genuine user prompt has no reply),
         filtering task notifications and peer messages. Two of the 26 dead
         sessions held one; neither showed in the label column.
+- [ ] `git-localhost-store-install`: skip `git config --global init.templateDir` when it already resolves to its template. Today it always writes an absolute path, which rewrites the shared dotfiles `.gitconfig`'s `~/...` value (found 2026-11-18, dotfiles reunify unit 005, Open Question 3; worked around with `GIT_CONFIG_GLOBAL=` a scratch file).

@@ -76,3 +76,14 @@ a subtraction the owner may or may not want; none is a defect.
         filtering task notifications and peer messages. Two of the 26 dead
         sessions held one; neither showed in the label column.
 - [ ] `git-localhost-store-install`: skip `git config --global init.templateDir` when it already resolves to its template. Today it always writes an absolute path, which rewrites the shared dotfiles `.gitconfig`'s `~/...` value (found 2026-11-18, dotfiles reunify unit 005, Open Question 3; worked around with `GIT_CONFIG_GLOBAL=` a scratch file).
+
+## upstream-replies
+
+- [ ] Watch GitHub Discussions. `upstream-replies add
+      https://github.com/orgs/community/discussions/214979` fails with
+      "unsupported issue URL". GraphQL `resource(url:)` cannot resolve a
+      Discussion, and an org discussion's URL does not name the repository
+      that holds it (`community/community` here), so the URL needs a
+      resolution step before `repos/O/R/discussions/N`'s `updated_at` can be
+      read. Check that a new comment moves `updated_at`. Raised 2026-12-07
+      by the session `pyright-gap-report`.

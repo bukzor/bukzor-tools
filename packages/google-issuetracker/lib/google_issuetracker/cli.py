@@ -9,21 +9,28 @@ import argparse
 from .buganizer import DEFAULT_HOST, format_row, search
 
 
+class Args(argparse.Namespace):
+    query: list[str] = []
+    host: str = DEFAULT_HOST
+    tracker: str | None = None
+    count: int = 25
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("query", nargs="+", help="search terms (Buganizer syntax)")
-    parser.add_argument(
+    _ = parser.add_argument("query", nargs="+", help="search terms (Buganizer syntax)")
+    _ = parser.add_argument(
         "--host", default=DEFAULT_HOST, help="also useful: issues.chromium.org"
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--tracker",
         default=None,
         help="tracker-view id, e.g. 157 = Chromium; default: all public trackers",
     )
-    parser.add_argument("-n", "--count", type=int, default=25)
-    args = parser.parse_args()
+    _ = parser.add_argument("-n", "--count", type=int, default=25)
+    args = parser.parse_args(namespace=Args())
 
     issues = search(" ".join(args.query), args.host, args.tracker, args.count)
     for issue in issues:

@@ -29,7 +29,7 @@ from typing import NamedTuple
 from . import session as session_mod
 from .format_short import content_blocks, result_text, truncate
 from .inventory import PROJECTS_DIR, Summary, format_row, format_sh, summarize
-from .session import Node, Session, is_user_text
+from .session import Node, Session, as_str, is_user_text
 from .timefmt import Clock
 
 
@@ -77,9 +77,9 @@ def searchable_text(node: Node) -> str:
     for block in content_blocks(node.record):
         match block.get("type"):
             case "text":
-                parts.append(block.get("text") or "")
+                parts.append(as_str(block.get("text")) or "")
             case "thinking":
-                parts.append(block.get("thinking") or "")
+                parts.append(as_str(block.get("thinking")) or "")
             case "tool_use":
                 parts.append(json.dumps(block.get("input") or {}))
             case "tool_result":
@@ -201,18 +201,32 @@ ROLES = {
 }
 
 
-def parse_args() -> argparse.Namespace:
+class Args(argparse.Namespace):
+    pattern: str = ""
+    days: float = 30.0
+    all: bool = False
+    role: str = "any"
+    matches: int = 3
+    sh: bool = False
+    projects_dir: Path = PROJECTS_DIR
+
+
+def parse_args() -> Args:
     p = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    p.add_argument("pattern", help="python regex, searched case-insensitively")
-    p.add_argument("--days", type=float, default=30.0, help="how far back (default 30)")
-    p.add_argument("--all", action="store_true", help="no time limit")
-    p.add_argument("--role", choices=sorted(ROLES), default="any")
-    p.add_argument("--matches", type=int, default=3, help="max hits shown per session")
-    p.add_argument("--sh", action="store_true", help="emit resume commands instead")
-    p.add_argument("--projects-dir", type=Path, default=PROJECTS_DIR)
-    return p.parse_args()
+    _ = p.add_argument("pattern", help="python regex, searched case-insensitively")
+    _ = p.add_argument(
+        "--days", type=float, default=30.0, help="how far back (default 30)"
+    )
+    _ = p.add_argument("--all", action="store_true", help="no time limit")
+    _ = p.add_argument("--role", choices=sorted(ROLES), default="any")
+    _ = p.add_argument(
+        "--matches", type=int, default=3, help="max hits shown per session"
+    )
+    _ = p.add_argument("--sh", action="store_true", help="emit resume commands instead")
+    _ = p.add_argument("--projects-dir", type=Path, default=PROJECTS_DIR)
+    return p.parse_args(namespace=Args())
 
 
 def main() -> int:

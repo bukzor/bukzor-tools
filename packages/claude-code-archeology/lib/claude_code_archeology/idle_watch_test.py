@@ -71,22 +71,23 @@ def idle(name: str, since: float, session_id: str) -> Session:
     )
 
 
+@pytest.mark.usefixtures("projects")
 class DescribeIdleCompaction:
-    def it_dates_a_compacted_wait_from_the_last_work(self, projects: Path):
+    def it_dates_a_compacted_wait_from_the_last_work(self):
         s = idle("design-scorer", COMPACTED, "scorer")
         assert s.waiting_since == pytest.approx(TURN_END, abs=0.001)
 
-    def it_keeps_the_registry_time_when_nothing_compacted(self, projects: Path):
+    def it_keeps_the_registry_time_when_nothing_compacted(self):
         s = idle("measure-explainer", EXPLAINER_END + 0.012, "explainer")
         assert s.waiting_since == EXPLAINER_END + 0.012
 
-    def it_does_not_report_a_wait_already_reported(self, projects: Path):
+    def it_does_not_report_a_wait_already_reported(self):
         seen = {"design-scorer:idle:1797121451.636"}
         assert idle("design-scorer", COMPACTED, "scorer").seen_in(seen)
 
-    def it_reports_a_wait_not_yet_reported(self, projects: Path):
+    def it_reports_a_wait_not_yet_reported(self):
         s = idle("measure-explainer", EXPLAINER_END + 0.012, "explainer")
         assert not s.seen_in({"design-scorer:idle:1797121451.636"})
 
-    def it_has_no_work_end_without_a_transcript(self, projects: Path):
+    def it_has_no_work_end_without_a_transcript(self):
         assert transcript_work_end("nope") is None

@@ -56,14 +56,14 @@ def proc_write_settings(target: Path) -> list[Path]:
     for name in setting_names():
         dest = target / name
         if not dest.exists():
-            shutil.copyfile(TEMPLATES / name, dest)
+            _ = shutil.copyfile(TEMPLATES / name, dest)
             written.append(dest)
     return written
 
 
 def main() -> int:
     written = proc_install(unit_dir()) + proc_write_settings(config_dir())
-    run(["systemctl", "--user", "daemon-reload"], check=True)
+    _ = run(["systemctl", "--user", "daemon-reload"], check=True)
     for path in written:
         print(path)
     print("enable with: systemctl --user enable --now bukzor-tmpwatch.timer")

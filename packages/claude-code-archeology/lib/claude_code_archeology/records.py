@@ -24,7 +24,7 @@ from datetime import UTC, datetime, timedelta
 
 from .format_short import content_blocks, result_text
 from .provenance import USER, message_text, strip_harness_spans, typed
-from .session import JsonValue, Node, Record, parse_jsonl
+from .session import JsonValue, Node, Record, as_record, as_str, parse_jsonl
 
 Line = dict[str, JsonValue]
 
@@ -58,12 +58,19 @@ record; `queue-operation` repeats the `queued_command` attachment."""
 
 COMMAND = re.compile(
     r"\A\s*(?=<command-(?:name|message)>).*?"
-    r"<command-name>(?P<name>.*?)</command-name>"
-    r"(?:.*?<command-args>(?P<args>.*?)</command-args>)?",
+    + r"<command-name>(?P<name>.*?)</command-name>"
+    + r"(?:.*?<command-args>(?P<args>.*?)</command-args>)?",
     re.DOTALL,
 )
 """A slash command as the harness wraps it: the wrapper is the harness's,
 the name and arguments are what the person typed."""
+
+
+def _required_str(record: Record, key: str) -> str:
+    """A field every record of this kind has; its absence is a bug here."""
+    value = record[key]
+    assert isinstance(value, str), (key, value)
+    return value
 
 
 @dataclass(frozen=True)
@@ -100,9 +107,9 @@ def block_text(block: Record) -> str:
     """
     match block.get("type"):
         case "text":
-            return block.get("text") or ""
+            return as_str(block.get("text")) or ""
         case "thinking":
-            return block.get("thinking") or ""
+            return as_str(block.get("thinking")) or ""
         case "tool_use":
             return json.dumps(block.get("input") or {}, ensure_ascii=False)
         case "tool_result":
@@ -164,7 +171,7 @@ def decode_user(node: Node, tool_names: Mapping[str, str]) -> Decoded:
         return Decoded(
             "tool-result",
             joined_text(blocks),
-            tool_names.get(first.get("tool_use_id", "")),
+            tool_names.get(as_str(first.get("tool_use_id")) or ""),
         )
     command = typed_command(message_text(node))
     if command and not node.record.get("isMeta"):
@@ -193,7 +200,9 @@ def decode_assistant(record: Record) -> Decoded:
     """
     blocks = content_blocks(record)
     first = blocks[0].get("type") if blocks else None
-    tool = next((b.get("name") for b in blocks if b.get("type") == "tool_use"), None)
+    tool = next(
+        (as_str(b.get("name")) for b in blocks if b.get("type") == "tool_use"), None
+    )
     match first:
         case "text" | None:
             kind = "assistant-text"
@@ -225,7 +234,8 @@ def decode_attachment(record: Record) -> Decoded | None:
     >>> print(decode_attachment({"attachment": {"type": "hook_success"}}))
     None
     """
-    attachment: Record = record["attachment"]
+    attachment = as_record(record["attachment"])
+    assert attachment is not None, record
     if attachment.get("type") != "queued_command":
         return None
     blocks = content_blocks({"message": {"content": attachment["prompt"]}})
@@ -286,9 +296,9 @@ def decode(node: Node, tool_names: Mapping[str, str]) -> Decoded | None:
         case "attachment":
             return decode_attachment(record)
         case "relocated":
-            return Decoded("system", record["relocatedCwd"])
+            return Decoded("system", _required_str(record, "relocatedCwd"))
         case raw if raw in TITLE_KEYS:
-            return Decoded("title", record[TITLE_KEYS[raw]])
+            return Decoded("title", _required_str(record, TITLE_KEYS[raw]))
         case raw if raw in DROPPED:
             return None
         case raw:
@@ -306,7 +316,7 @@ def line(record: Record, decoded: Decoded, time_ns: int) -> Line:
     >>> line({"sessionId": "s", "relocatedCwd": "/y"}, Decoded("system", "/y"), 7)["cwd"]
     '/y'
     """
-    message: Record | None = record.get("message")
+    message = as_record(record.get("message"))
     return {
         "kind": "record",
         "session": record["sessionId"],
@@ -318,7 +328,7 @@ def line(record: Record, decoded: Decoded, time_ns: int) -> Line:
         "cwd": record.get("cwd") or record.get("relocatedCwd"),
         "sidechain": bool(record.get("isSidechain")),
         "agent": record.get("agentId"),
-        "model": message.get("model") if isinstance(message, Mapping) else None,
+        "model": message.get("model") if message is not None else None,
         "tool": decoded.tool,
     }
 
@@ -326,7 +336,7 @@ def line(record: Record, decoded: Decoded, time_ns: int) -> Line:
 def tool_uses(record: Record) -> Iterator[tuple[str, str]]:
     for block in content_blocks(record):
         if block.get("type") == "tool_use":
-            yield block["id"], block["name"]
+            yield _required_str(block, "id"), _required_str(block, "name")
 
 
 def records(nodes: Iterable[Node]) -> Iterator[Line]:
@@ -343,7 +353,7 @@ def records(nodes: Iterable[Node]) -> Iterator[Line]:
         decoded = decode(node, tool_names)
         if decoded is None:
             continue
-        session: str = node.record["sessionId"]
+        session = _required_str(node.record, "sessionId")
         if node.timestamp:
             last_ns[session] = time_ns_of(node.timestamp)
         elif session not in last_ns:

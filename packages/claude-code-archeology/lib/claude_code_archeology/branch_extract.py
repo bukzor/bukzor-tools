@@ -53,7 +53,7 @@ from pathlib import Path
 
 from . import session as session_mod
 from .inventory import PROJECTS_DIR
-from .session import Node, Record, Session
+from .session import JsonValue, Node, Record, Session, as_str
 
 # Session-scoped settings, keyed by sessionId rather than by message: Claude
 # Code reads only the final record of each type, so keeping every historical
@@ -91,7 +91,7 @@ def resolve_ref(sess: Session, ref: str) -> Node:
     raise SystemExit(f"line {line} not found in {sess.path}")
 
 
-def belongs_to_branch(sess: Session, chain: set[str], node: Node) -> bool:
+def belongs_to_branch(chain: set[str], node: Node) -> bool:
     """Pure: is `node` structurally part of the branch whose spine is `chain`?
 
     Three ways to belong, mirroring how Claude Code reassembles a session:
@@ -112,8 +112,9 @@ def belongs_to_branch(sess: Session, chain: set[str], node: Node) -> bool:
         return True
     if node.type in LAST_WINS:
         return False
-    if rec.get("messageId"):
-        return rec["messageId"] in chain
+    message_id = as_str(rec.get("messageId"))
+    if message_id:
+        return message_id in chain
     if uuid and node.parent_uuid in chain:
         return node.type not in ("user", "assistant")
     return False
@@ -150,7 +151,7 @@ def branch_records(sess: Session, tip: Node) -> list[Node]:
     assert tip.uuid, tip
     chain = {n.uuid for n in sess.ancestors_of(tip.uuid) if n.uuid}
     assert chain, (sess.path, tip.line)
-    kept = [n for n in sess.nodes if belongs_to_branch(sess, chain, n)]
+    kept = [n for n in sess.nodes if belongs_to_branch(chain, n)]
     cutoff = max(n.line for n in kept)
     settings = [n for n in sess.nodes if n.type in LAST_WINS and n.line <= cutoff]
     survivor = {n.type: n.line for n in settings}
@@ -177,7 +178,9 @@ def promoted(rec: Record, cwd: str | None) -> Record:
     """
     if cwd is None:
         return rec
-    kept = {k: v for k, v in rec.items() if k not in SIDECHAIN_MARKS}
+    kept: dict[str, JsonValue] = {
+        k: v for k, v in rec.items() if k not in SIDECHAIN_MARKS
+    }
     if "cwd" in kept:
         kept["cwd"] = cwd
     return kept
@@ -253,33 +256,41 @@ def write_jsonl(records: Iterator[Record], out_path: Path) -> int:
     written = 0
     with out_path.open("w") as f:
         for rec in records:
-            f.write(json.dumps(rec) + "\n")
+            _ = f.write(json.dumps(rec) + "\n")
             written += 1
     return written
 
 
-def parse_args() -> argparse.Namespace:
+class Args(argparse.Namespace):
+    path: Path = Path()
+    ref: str = ""
+    out: Path | None = None
+    session_id: str | None = None
+    as_session: str | None = None
+
+
+def parse_args() -> Args:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("path", type=Path, help="source session JSONL")
-    p.add_argument("ref", help="uuid or line number of any record on the branch")
-    p.add_argument(
+    _ = p.add_argument("path", type=Path, help="source session JSONL")
+    _ = p.add_argument("ref", help="uuid or line number of any record on the branch")
+    _ = p.add_argument(
         "--out",
         type=Path,
         default=None,
         help="output path (default: <slug>/<new-uuid>.jsonl)",
     )
-    p.add_argument(
+    _ = p.add_argument(
         "--session-id",
         default=None,
         help="session id for the new file (default: random uuid4)",
     )
-    p.add_argument(
+    _ = p.add_argument(
         "--as-session",
         metavar="CWD",
         default=None,
         help="re-home a subagent branch as its own session, run from CWD",
     )
-    return p.parse_args()
+    return p.parse_args(namespace=Args())
 
 
 def main() -> int:
@@ -310,7 +321,7 @@ def main() -> int:
     if args.as_session:
         print(
             "promoted: the agent definition does not come with it --"
-            " model, effort and tool access are the resuming session's.",
+            + " model, effort and tool access are the resuming session's.",
             file=sys.stderr,
         )
     print(f"wrote {count} of {len(sess.nodes)} records to {out}", file=sys.stderr)
@@ -320,7 +331,7 @@ def main() -> int:
         )
     print(
         f"resume it:  cd {args.as_session or sess.cwd(among=kept)}"
-        f" && claude --resume {new_sid}",
+        + f" && claude --resume {new_sid}",
         file=sys.stderr,
     )
     print(out)

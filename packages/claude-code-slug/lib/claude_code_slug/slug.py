@@ -46,8 +46,12 @@ def slug(text: str) -> str:
     return NON_ALNUM.sub("-", text)
 
 
+class Args(argparse.Namespace):
+    text: str = ""
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("text", help="text to encode")
-    print(slug(parser.parse_args().text))
+    _ = parser.add_argument("text", help="text to encode")
+    print(slug(parser.parse_args(namespace=Args()).text))
     return 0

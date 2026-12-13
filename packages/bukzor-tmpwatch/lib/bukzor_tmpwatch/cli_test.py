@@ -24,14 +24,14 @@ class DescribeParseArgs:
     def it_refuses_the_flag_that_used_to_mean_dry_run(self):
         """A silently-accepted -n would read as a safeguard while writing."""
         with pytest.raises(SystemExit):
-            parse_args(["-n"])
+            _ = parse_args(["-n"])
 
     def it_refuses_a_negative_wait(self):
         """A negative purge-after puts the cutoff in the future: it deletes today."""
         with pytest.raises(SystemExit):
-            parse_args(["--purge-after", "-1"])
+            _ = parse_args(["--purge-after", "-1"])
         with pytest.raises(SystemExit):
-            parse_args(["--quarantine-after", "-1"])
+            _ = parse_args(["--quarantine-after", "-1"])
 
     def it_takes_a_wait_of_zero(self):
         assert parse_args(["--purge-after", "0"]).purge_after == 0
@@ -61,7 +61,7 @@ class DescribeHeader:
 
     def it_refuses_a_verb_it_has_no_wording_for(self):
         with pytest.raises(AssertionError):
-            header("incinerate", CONFIG, TODAY, dry_run=True)
+            _ = header("incinerate", CONFIG, TODAY, dry_run=True)
 
 
 class DescribeFormatChanges:
@@ -122,5 +122,5 @@ class DescribeRemembering:
         stream = remembering(
             [Change("quarantine", TMP, "a"), Change("quarantine", TMP, "b")], seen
         )
-        next(stream)
+        _ = next(stream)
         assert seen == [Change("quarantine", TMP, "a")]

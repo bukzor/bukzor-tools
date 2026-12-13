@@ -48,12 +48,12 @@ def isolated(home: Path) -> dict[str, str]:
 def settings_dir(home: Path) -> Path:
     """The settings directory of an isolated run, holding every default."""
     path = home / "config" / APP
-    proc_write_settings(path)
+    _ = proc_write_settings(path)
     return path
 
 
 def tmpwatch(home: Path, *args: str) -> CompletedProcess[str]:
-    settings_dir(home)
+    _ = settings_dir(home)
     return run(
         [str(COMMAND), *args], capture_output=True, text=True, env=isolated(home)
     )
@@ -70,7 +70,7 @@ def stale_file(root: Path, name: str, days: int) -> Path:
     """A file under `root` whose whole path looks untouched for `days`."""
     leaf = root / name
     leaf.parent.mkdir(parents=True, exist_ok=True)
-    leaf.write_text("x")
+    _ = leaf.write_text("x")
     when = os.stat(leaf).st_mtime - days * DAY
     for path in (leaf, *leaf.parents):
         os.utime(path, (when, when))
@@ -85,7 +85,7 @@ class DescribeTheCommand:
 
     def it_reports_without_writing_by_default(self, tmp_path: Path):
         scratch = tmp_path / "scratch"
-        stale_file(scratch, "stale.txt", days=60)
+        _ = stale_file(scratch, "stale.txt", days=60)
         done = tmpwatch(tmp_path, str(scratch))
         assert done.returncode == 0, done.stderr
         assert "would quarantine" in done.stdout
@@ -94,8 +94,8 @@ class DescribeTheCommand:
     def it_states_the_action_and_root_once_for_the_whole_list(self, tmp_path: Path):
         """The report is grouped, not one self-repeating line per entry."""
         scratch = tmp_path / "scratch"
-        stale_file(scratch, "README.md", days=60)
-        stale_file(scratch, "notes.txt", days=60)
+        _ = stale_file(scratch, "README.md", days=60)
+        _ = stale_file(scratch, "notes.txt", days=60)
         assert tmpwatch(tmp_path, str(scratch)).stdout == (
             f"# would quarantine, to lost-and-found/{date.today().isoformat()}/\n"
             f"{scratch}/\n"
@@ -113,10 +113,10 @@ class DescribeTheCommand:
         padding = "x" * 220
         for index in range(500):
             entry = scratch / f"entry-{index:04d}-{padding}"
-            entry.write_text("")
+            _ = entry.write_text("")
             os.utime(entry, (OLD, OLD))
         os.utime(scratch, (OLD, OLD))
-        settings_dir(tmp_path)
+        _ = settings_dir(tmp_path)
         done = run(
             f"'{COMMAND}' '{scratch}' | head -2",
             shell=True,
@@ -128,14 +128,14 @@ class DescribeTheCommand:
 
     def it_says_on_stderr_how_to_apply(self, tmp_path: Path):
         scratch = tmp_path / "scratch"
-        stale_file(scratch, "stale.txt", days=60)
+        _ = stale_file(scratch, "stale.txt", days=60)
         assert "--write to apply" in tmpwatch(tmp_path, str(scratch)).stderr
 
     def it_prints_the_hint_after_the_report_it_comments_on(self, tmp_path: Path):
         """Block-buffered stdout would otherwise let the hint jump the queue."""
         scratch = tmp_path / "scratch"
-        stale_file(scratch, "stale.txt", days=60)
-        settings_dir(tmp_path)
+        _ = stale_file(scratch, "stale.txt", days=60)
+        _ = settings_dir(tmp_path)
         merged = run(
             [str(COMMAND), str(scratch)],
             stdout=PIPE,
@@ -148,7 +148,7 @@ class DescribeTheCommand:
     def it_reports_the_work_it_did_before_a_failure(self, tmp_path: Path):
         """A sweep that dies partway must not swallow what it already moved."""
         good = tmp_path / "good"
-        stale_file(good, "moved.txt", days=60)
+        _ = stale_file(good, "moved.txt", days=60)
         walled = tmp_path / "walled"
         walled.mkdir(mode=0o000)
         try:
@@ -188,31 +188,31 @@ class DescribeTheCommand:
 class WhenConfigured:
     def it_waits_the_number_of_days_a_setting_file_gives(self, tmp_path: Path):
         """Nothing else in this test would quarantine a three-day-old file."""
-        (settings_dir(tmp_path) / "quarantine-after-days").write_text("2\n")
+        _ = (settings_dir(tmp_path) / "quarantine-after-days").write_text("2\n")
         scratch = tmp_path / "scratch"
-        stale_file(scratch, "stale.txt", days=3)
+        _ = stale_file(scratch, "stale.txt", days=3)
         assert "would quarantine" in tmpwatch(tmp_path, str(scratch)).stdout
 
     def it_exempts_a_name_a_setting_file_keeps(self, tmp_path: Path):
         settings = settings_dir(tmp_path)
-        (settings / "quarantine-after-days").write_text("2\n")
-        (settings / "keep").write_text("# mine\nstale.txt\n")
+        _ = (settings / "quarantine-after-days").write_text("2\n")
+        _ = (settings / "keep").write_text("# mine\nstale.txt\n")
         scratch = tmp_path / "scratch"
-        stale_file(scratch, "stale.txt", days=3)
+        _ = stale_file(scratch, "stale.txt", days=3)
         assert tmpwatch(tmp_path, str(scratch)).stdout == ""
 
     def it_parks_swept_entries_where_a_setting_file_says(self, tmp_path: Path):
-        (settings_dir(tmp_path) / "quarantine-dir").write_text("attic\n")
+        _ = (settings_dir(tmp_path) / "quarantine-dir").write_text("attic\n")
         scratch = tmp_path / "scratch"
-        stale_file(scratch, "stale.txt", days=60)
+        _ = stale_file(scratch, "stale.txt", days=60)
         done = tmpwatch(tmp_path, "--write", str(scratch))
         assert (done.returncode, done.stderr) == (0, "")
         assert (scratch / "attic" / date.today().isoformat() / "stale.txt").is_file()
 
     def it_lets_a_flag_override_a_setting_file(self, tmp_path: Path):
-        (settings_dir(tmp_path) / "quarantine-after-days").write_text("90\n")
+        _ = (settings_dir(tmp_path) / "quarantine-after-days").write_text("90\n")
         scratch = tmp_path / "scratch"
-        stale_file(scratch, "stale.txt", days=60)
+        _ = stale_file(scratch, "stale.txt", days=60)
         assert tmpwatch(tmp_path, str(scratch)).stdout == ""
         assert (
             "would quarantine"
@@ -223,7 +223,7 @@ class WhenConfigured:
 class WhenWriting:
     def it_quarantines_into_a_batch_named_for_today(self, tmp_path: Path):
         scratch = tmp_path / "scratch"
-        stale_file(scratch, "stale.txt", days=60)
+        _ = stale_file(scratch, "stale.txt", days=60)
         done = tmpwatch(tmp_path, "--write", str(scratch))
         assert (done.returncode, done.stderr) == (0, "")
         batch = scratch / "lost-and-found" / date.today().isoformat()
@@ -232,27 +232,27 @@ class WhenWriting:
 
     def it_leaves_an_entry_whose_contents_are_fresh(self, tmp_path: Path):
         scratch = tmp_path / "scratch"
-        stale_file(scratch, "project/deep/old.txt", days=60)
-        (scratch / "project/deep/new.txt").write_text("x")
+        _ = stale_file(scratch, "project/deep/old.txt", days=60)
+        _ = (scratch / "project/deep/new.txt").write_text("x")
         # Only the walk can see this: the entry's own mtime stays old, because
         # writing inside project/deep/ does not touch project/.
         os.utime(scratch / "project", (0, 0))
-        tmpwatch(tmp_path, "--write", str(scratch))
+        _ = tmpwatch(tmp_path, "--write", str(scratch))
         assert (scratch / "project/deep/old.txt").is_file()
 
     def it_never_sweeps_a_symlink(self, tmp_path: Path):
         scratch = tmp_path / "scratch"
-        stale_file(scratch, "elsewhere/old.txt", days=60)
+        _ = stale_file(scratch, "elsewhere/old.txt", days=60)
         link = scratch / "link"
         link.symlink_to(scratch / "elsewhere")
         os.utime(link, (0, 0), follow_symlinks=False)
-        tmpwatch(tmp_path, "--write", str(scratch))
+        _ = tmpwatch(tmp_path, "--write", str(scratch))
         assert link.is_symlink()
 
     def it_purges_a_batch_once_its_datestamp_is_old_enough(self, tmp_path: Path):
         doomed = tmp_path / "scratch/lost-and-found/2020-01-01"
         doomed.mkdir(parents=True)
-        (doomed / "forgotten.txt").write_text("x")
+        _ = (doomed / "forgotten.txt").write_text("x")
         done = tmpwatch(
             tmp_path, "--write", "--purge-after", "1", str(tmp_path / "scratch")
         )
@@ -262,8 +262,10 @@ class WhenWriting:
     def it_keeps_a_batch_that_is_still_young(self, tmp_path: Path):
         recent = tmp_path / "scratch/lost-and-found" / date.today().isoformat()
         recent.mkdir(parents=True)
-        (recent / "kept.txt").write_text("x")
-        tmpwatch(tmp_path, "--write", "--purge-after", "1", str(tmp_path / "scratch"))
+        _ = (recent / "kept.txt").write_text("x")
+        _ = tmpwatch(
+            tmp_path, "--write", "--purge-after", "1", str(tmp_path / "scratch")
+        )
         assert (recent / "kept.txt").is_file()
 
 
@@ -279,14 +281,18 @@ class DescribeTheInstaller:
             assert (installed / name).read_bytes() == (PACKAGE / name).read_bytes()
 
     def it_seeds_every_setting_where_the_command_will_look(self, tmp_path: Path):
-        run([str(INSTALLER)], capture_output=True, check=True, env=isolated(tmp_path))
+        _ = run(
+            [str(INSTALLER)], capture_output=True, check=True, env=isolated(tmp_path)
+        )
         seeded = tmp_path / "config" / APP
         assert sorted(path.name for path in seeded.iterdir()) == sorted(setting_names())
 
     def it_leaves_a_seeded_file_alone_on_reinstall(self, tmp_path: Path):
         mine = settings_dir(tmp_path) / "purge-after-days"
-        mine.write_text("90\n")
-        run([str(INSTALLER)], capture_output=True, check=True, env=isolated(tmp_path))
+        _ = mine.write_text("90\n")
+        _ = run(
+            [str(INSTALLER)], capture_output=True, check=True, env=isolated(tmp_path)
+        )
         assert mine.read_text() == "90\n"
 
     def it_installs_a_unit_that_asks_for_the_write(self):
@@ -297,7 +303,7 @@ class DescribeTheInstaller:
 @pytest.fixture(scope="module")
 def wheel(tmp_path_factory: pytest.TempPathFactory) -> zipfile.ZipFile:
     out = tmp_path_factory.mktemp("dist")
-    run(
+    _ = run(
         ["uv", "build", "--package", "bukzor-tmpwatch", "--out-dir", str(out)],
         cwd=REPO,
         capture_output=True,

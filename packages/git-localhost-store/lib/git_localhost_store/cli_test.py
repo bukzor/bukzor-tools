@@ -61,7 +61,7 @@ def env(tmp_path: Path) -> Env:
 @pytest.fixture
 def template(env: Env) -> Path:
     """The installed template directory -- the installer's whole output."""
-    run(INSTALL, env=env)
+    _ = run(INSTALL, env=env)
     return Path(env["XDG_DATA_HOME"]) / "git-localhost-store/template-repo"
 
 
@@ -74,9 +74,9 @@ def store_of(workdir: Path, env: Env) -> Path:
 
 
 def commit(workdir: Path, env: Env, message: str) -> None:
-    (workdir / "file.txt").write_text(message)
-    run("git", "-C", workdir, "add", "file.txt", env=env)
-    run("git", "-C", workdir, "commit", "-m", message, env=env)
+    _ = (workdir / "file.txt").write_text(message)
+    _ = run("git", "-C", workdir, "add", "file.txt", env=env)
+    _ = run("git", "-C", workdir, "commit", "-m", message, env=env)
 
 
 @pytest.fixture
@@ -84,22 +84,24 @@ def relocated(tmp_path: Path, template: Path, env: Env) -> Path:
     """A repo that has relocated itself, by hook, on its first commit."""
     workdir = tmp_path / "repo"
     workdir.mkdir()
-    run("git", "-C", workdir, "init", f"--template={template}", env=env)
+    _ = run("git", "-C", workdir, "init", f"--template={template}", env=env)
     commit(workdir, env, "first")
     return workdir
 
 
 class DescribeInstall:
-    def it_aims_the_public_path_at_this_venv(self, template: Path, env: Env):
+    @pytest.mark.usefixtures("template")
+    def it_aims_the_public_path_at_this_venv(self, env: Env):
         """Every hook ever copied addresses this one path, not a venv."""
         link = (
             Path(env["XDG_DATA_HOME"]) / "git-localhost-store/bin/git-localhost-store"
         )
         assert link.readlink() == RELOCATE
 
-    def it_leaves_a_foreign_template_dir_alone(self, template: Path, env: Env):
-        run("git", "config", "--global", "init.templateDir", "/elsewhere", env=env)
-        run(INSTALL, env=env)
+    @pytest.mark.usefixtures("template")
+    def it_leaves_a_foreign_template_dir_alone(self, env: Env):
+        _ = run("git", "config", "--global", "init.templateDir", "/elsewhere", env=env)
+        _ = run(INSTALL, env=env)
         assert (
             run("git", "config", "--global", "init.templateDir", env=env)
             == "/elsewhere"
@@ -129,8 +131,8 @@ class DescribeRecovery:
         store = store_of(relocated, env)
         shutil.rmtree(relocated)
         relocated.mkdir()
-        run("git", "-C", relocated, "init", env=env)
-        run(RELOCATE, env=env, cwd=relocated)
+        _ = run("git", "-C", relocated, "init", env=env)
+        _ = run(RELOCATE, env=env, cwd=relocated)
 
         assert (relocated / ".git").readlink() == store
         assert run("git", "-C", relocated, "log", "--format=%s", env=env) == "first"

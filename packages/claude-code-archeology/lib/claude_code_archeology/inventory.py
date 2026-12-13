@@ -20,7 +20,7 @@ from pathlib import Path
 
 from . import session as session_mod
 from .format_short import truncate
-from .session import Node, Session, is_user_text
+from .session import Node, Session, as_list, as_record, as_str, is_user_text
 from .timefmt import Clock
 
 PROJECTS_DIR = Path.home() / ".claude" / "projects"
@@ -126,14 +126,20 @@ def summarize(
     if is_sidechain and resumable_only:
         return None
     titles = [
-        n.record["title"]
+        title
         for n in sess.nodes
-        if n.type in ("custom-title", "ai-title") and n.record.get("title")
+        if n.type in ("custom-title", "ai-title")
+        and (title := as_str(n.record.get("title")))
     ]
 
     def text_of(n: Node) -> str:
-        msg = n.record["message"]["content"]
-        return msg if isinstance(msg, str) else msg[0].get("text", "")
+        msg = as_record(n.record.get("message"))
+        content = msg.get("content") if msg else None
+        if isinstance(content, str):
+            return content
+        blocks = as_list(content)
+        first = as_record(blocks[0]) if blocks else None
+        return (as_str(first.get("text")) if first else None) or ""
 
     user_texts = [text_of(n) for n in sess.nodes if is_user_text(n)]
     speech = [t for t in user_texts if is_substantive(t)]
@@ -226,17 +232,24 @@ def scan(projects_dir: Path, cutoff_ns: int | None) -> list[Summary]:
     return sorted(out, key=lambda s: s.mtime_ns, reverse=True)
 
 
-def parse_args() -> argparse.Namespace:
+class Args(argparse.Namespace):
+    days: float = 7.0
+    all: bool = False
+    sh: bool = False
+    projects_dir: Path = PROJECTS_DIR
+
+
+def parse_args() -> Args:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument(
+    _ = p.add_argument(
         "--days", type=float, default=7.0, help="how far back to look (default 7)"
     )
-    p.add_argument("--all", action="store_true", help="no time limit")
-    p.add_argument(
+    _ = p.add_argument("--all", action="store_true", help="no time limit")
+    _ = p.add_argument(
         "--sh", action="store_true", help="emit resume commands instead of a table"
     )
-    p.add_argument("--projects-dir", type=Path, default=PROJECTS_DIR)
-    return p.parse_args()
+    _ = p.add_argument("--projects-dir", type=Path, default=PROJECTS_DIR)
+    return p.parse_args(namespace=Args())
 
 
 def main() -> int:

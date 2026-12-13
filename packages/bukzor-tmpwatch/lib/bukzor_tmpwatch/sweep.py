@@ -146,7 +146,7 @@ def proc_quarantine(
         name = free_name(batch, entry.name)
         if not dry_run:
             batch.mkdir(parents=True, exist_ok=True)
-            shutil.move(entry, batch / name)
+            _ = shutil.move(entry, batch / name)
         yield Change("quarantine", root, name)
 
 

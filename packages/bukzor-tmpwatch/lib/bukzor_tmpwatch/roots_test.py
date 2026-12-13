@@ -18,7 +18,9 @@ from .roots import (
 
 
 def git(repo: Path, *args: str) -> None:
-    run(["git", "-C", str(repo), *args], check=True, capture_output=True, env=git_env())
+    _ = run(
+        ["git", "-C", str(repo), *args], check=True, capture_output=True, env=git_env()
+    )
 
 
 def make_repo(path: Path) -> Path:
@@ -33,13 +35,13 @@ def make_scratch_trash(parent: Path) -> Path:
     """An untracked trash/ inside a repository -- the shape that gets swept."""
     repo = make_repo(parent)
     (repo / "trash").mkdir()
-    (repo / "trash/scratch.txt").write_text("x")
+    _ = (repo / "trash/scratch.txt").write_text("x")
     return repo / "trash"
 
 
 class DescribeIsGitDir:
     def it_recognizes_a_bare_repository(self, tmp_path: Path):
-        run(["git", "init", "-q", "--bare", str(tmp_path)], check=True)
+        _ = run(["git", "init", "-q", "--bare", str(tmp_path)], check=True)
         assert is_git_dir(tmp_path)
 
     def it_rejects_an_ordinary_directory(self, tmp_path: Path):
@@ -69,7 +71,7 @@ class DescribeFindDirsNamed:
         ]
 
     def it_skips_a_repository_interior(self, tmp_path: Path):
-        run(["git", "init", "-q", "--bare", str(tmp_path / "store")], check=True)
+        _ = run(["git", "init", "-q", "--bare", str(tmp_path / "store")], check=True)
         (tmp_path / "store/refs/heads/trash").mkdir(parents=True)
         assert list(find_dirs_named(tmp_path, "trash", DEFAULTS.prune)) == []
 
@@ -98,7 +100,7 @@ class DescribeGitTracksContent:
     def it_is_true_for_a_committed_trash(self, tmp_path: Path):
         repo = make_repo(tmp_path / "repo")
         (repo / "trash").mkdir()
-        (repo / "trash/vendored.txt").write_text("x")
+        _ = (repo / "trash/vendored.txt").write_text("x")
         git(repo, "add", "trash/vendored.txt")
         git(repo, "commit", "-qm", "vendor")
         assert git_tracks_content(repo / "trash")
@@ -113,7 +115,7 @@ class DescribeGitTracksContent:
     ):
         trash = make_scratch_trash(tmp_path / "repo")
         elsewhere = make_repo(tmp_path / "elsewhere")
-        (elsewhere / "tracked.txt").write_text("x")
+        _ = (elsewhere / "tracked.txt").write_text("x")
         git(elsewhere, "add", "tracked.txt")
         git(elsewhere, "commit", "-qm", "content")
         monkeypatch.setenv("GIT_DIR", str(elsewhere / ".git"))
@@ -147,7 +149,7 @@ class DescribeScratchRoots:
     def it_excludes_a_tracked_trash(self, tmp_path: Path):
         repo = make_repo(tmp_path / "repo")
         (repo / "trash").mkdir()
-        (repo / "trash/vendored.txt").write_text("x")
+        _ = (repo / "trash/vendored.txt").write_text("x")
         git(repo, "add", "trash/vendored.txt")
         git(repo, "commit", "-qm", "vendor")
         assert scratch_roots(tmp_path, DEFAULTS) == []
@@ -155,12 +157,12 @@ class DescribeScratchRoots:
     def it_searches_for_the_configured_name(self, tmp_path: Path):
         repo = make_repo(tmp_path / "repo")
         (repo / "junk").mkdir()
-        (repo / "junk/scratch.txt").write_text("x")
+        _ = (repo / "junk/scratch.txt").write_text("x")
         config = replace(DEFAULTS, trash_dir="junk")
         assert scratch_roots(tmp_path, config) == [repo / "junk"]
 
     def it_drops_a_trash_that_lies_inside_a_configured_root(self, tmp_path: Path):
-        make_scratch_trash(tmp_path / "scratch/repo")
+        _ = make_scratch_trash(tmp_path / "scratch/repo")
         config = replace(DEFAULTS, roots=(tmp_path / "scratch",))
         assert scratch_roots(tmp_path, config) == [tmp_path / "scratch"]
 

@@ -68,10 +68,14 @@ def path_slug(path: str) -> str:
     return slug(normalize(path))
 
 
+class Args(argparse.Namespace):
+    path: str = "."
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
+    _ = parser.add_argument(
         "path", nargs="?", default=".", help="path to encode (default: cwd)"
     )
-    print(path_slug(parser.parse_args().path))
+    print(path_slug(parser.parse_args(namespace=Args()).path))
     return 0

@@ -516,7 +516,7 @@ def main() -> int:
     gaps = 0
     for label, path, old, new, test in MUTATIONS:
         original = path.read_text()
-        path.write_text(original.replace(old, new, 1))
+        _ = path.write_text(original.replace(old, new, 1))
         # A mutation that preserves file size is invisible to CPython's
         # (mtime, size) cache when it lands in the same second as the restore.
         for stale in LIB.rglob("__pycache__"):
@@ -539,7 +539,7 @@ def main() -> int:
                 env=os.environ | {"PYTHONDONTWRITEBYTECODE": "1"},
             )
         finally:
-            path.write_text(original)
+            _ = path.write_text(original)
         caught = done.returncode != 0
         gaps += not caught
         print(f"{'caught ' if caught else 'GAP    '} {label}")

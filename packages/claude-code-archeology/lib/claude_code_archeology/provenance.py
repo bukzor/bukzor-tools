@@ -24,7 +24,7 @@ from .session import Node, is_user_text
 
 RELAYED_SPANS = re.compile(
     r"<cross-session-message\b[^>]*>(.*?)</cross-session-message>"
-    r"|<task-notification\b[^>]*>.*?<result>(.*?)</result>",
+    + r"|<task-notification\b[^>]*>.*?<result>(.*?)</result>",
     re.DOTALL,
 )
 """Message content another agent composed, arriving inside a harness envelope.
@@ -36,10 +36,10 @@ status fields -- are not.
 
 HARNESS_SPANS = re.compile(
     r"<(system-reminder|local-command-caveat|local-command-stdout"
-    r"|local-command-stderr|command-name|command-message|command-args"
-    r"|command-contents|user-prompt-submit-hook|task-notification"
-    r"|bash-stdout|bash-stderr)"
-    r"\b[^>]*>.*?</\1>",
+    + r"|local-command-stderr|command-name|command-message|command-args"
+    + r"|command-contents|user-prompt-submit-hook|task-notification"
+    + r"|bash-stdout|bash-stderr)"
+    + r"\b[^>]*>.*?</\1>",
     re.DOTALL,
 )
 """Spans the CLI splices around, or instead of, composed text."""

@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 
-from .session import JsonValue, Node, Record
+from .session import Node, Record, as_list, as_record, as_str
 
 
 def truncate(s: str, n: int = 80) -> str:
@@ -43,14 +43,14 @@ def content_blocks(record: Record) -> list[Record]:
     >>> content_blocks({"message": "not-a-mapping"})
     []
     """
-    msg: Record | None = record.get("message")
-    if not isinstance(msg, Mapping):
+    msg = as_record(record.get("message"))
+    if msg is None:
         return []
-    content: str | list[JsonValue] | None = msg.get("content")
+    content = msg.get("content")
     if isinstance(content, str):
         return [{"type": "text", "text": content}]
     else:
-        return [b for b in content or [] if isinstance(b, Mapping)]
+        return [b for b in as_list(content) or [] if isinstance(b, Mapping)]
 
 
 def _label_tool_use(block: Record) -> str:
@@ -66,10 +66,10 @@ def _label_tool_use(block: Record) -> str:
     'Bash: '
     """
     name = block.get("name", "?")
-    inp: Record = block.get("input") or {}
+    inp = as_record(block.get("input")) or {}
     match name:
         case "Bash":
-            command: str = inp.get("command") or ""
+            command = as_str(inp.get("command")) or ""
             cmd = command.splitlines()[0] if command else ""
             return f"Bash: {cmd}"
         case "Edit" | "Read" | "Write" | "NotebookEdit":
@@ -94,13 +94,13 @@ def result_text(block: Record) -> str:
     >>> result_text({})
     ''
     """
-    content: str | list[JsonValue] | None = block.get("content")
+    content = block.get("content")
     if isinstance(content, str):
         return content
     else:
-        for item in content or []:
+        for item in as_list(content) or []:
             if isinstance(item, Mapping) and "text" in item:
-                return item["text"]
+                return as_str(item["text"]) or ""
         return ""
 
 
@@ -123,7 +123,7 @@ def _label_user(record: Record) -> str:
     for b in content_blocks(record):
         t = b.get("type")
         if t == "text":
-            return truncate(b.get("text") or "")
+            return truncate(as_str(b.get("text")) or "")
         if t == "tool_result":
             err = " ERR" if b.get("is_error") else ""
             return truncate(f"tool_result{err}: {result_text(b)}")
@@ -147,7 +147,7 @@ def _label_assistant(record: Record) -> str:
     for b in content_blocks(record):
         match b.get("type"):
             case "text":
-                parts.append(b.get("text") or "")
+                parts.append(as_str(b.get("text")) or "")
             case "thinking":
                 parts.append("[thinking]")
             case "tool_use":
@@ -170,8 +170,8 @@ def label(node: Node) -> str:
         case "summary":
             return truncate(f"summary: {node.record.get('summary', '')}")
         case "file-history-snapshot":
-            snap = node.record.get("snapshot", {})
-            tracked = snap.get("trackedFileBackups", {})
+            snap = as_record(node.record.get("snapshot")) or {}
+            tracked = as_record(snap.get("trackedFileBackups")) or {}
             return f"snapshot ({len(tracked)} files)"
         case "attachment":
             return "attachment"

@@ -51,12 +51,12 @@ DEFAULTS = Config(
 
 def write(directory: Path, name: str, text: str) -> None:
     directory.mkdir(parents=True, exist_ok=True)
-    (directory / name).write_text(text)
+    _ = (directory / name).write_text(text)
 
 
 def seed(directory: Path) -> Path:
     """A settings directory holding every default, as the installer leaves it."""
-    proc_write_settings(directory)
+    _ = proc_write_settings(directory)
     return directory
 
 
@@ -101,7 +101,7 @@ class DescribeMissingSettings:
         assert missing_settings(seed(tmp_path)) == []
 
     def it_names_only_what_is_gone(self, tmp_path: Path):
-        seed(tmp_path)
+        _ = seed(tmp_path)
         (tmp_path / "keep").unlink()
         assert missing_settings(tmp_path) == [tmp_path / "keep"]
 
@@ -110,7 +110,7 @@ class DescribeReadValues:
     def it_refuses_a_setting_that_has_no_file(self, tmp_path: Path):
         """Guessing a default is how a sweep silently disagrees with its owner."""
         with pytest.raises(MissingSettings):
-            read_values(tmp_path, "roots")
+            _ = read_values(tmp_path, "roots")
 
     def it_reads_one_value_per_line(self, tmp_path: Path):
         write(tmp_path, "prune", "target\n.venv\n")
@@ -130,7 +130,7 @@ class DescribeReadValue:
     def it_refuses_a_second_value(self, tmp_path: Path):
         write(tmp_path, "trash-dir", "a\nb\n")
         with pytest.raises(AssertionError):
-            read_value(tmp_path, "trash_dir")
+            _ = read_value(tmp_path, "trash_dir")
 
     def it_is_empty_when_the_file_is(self, tmp_path: Path):
         write(tmp_path, "trash-dir", "")
@@ -145,7 +145,7 @@ class DescribeReadDays:
     def it_refuses_anything_that_is_not_one(self, tmp_path: Path):
         write(tmp_path, "purge-after-days", "-1\n")
         with pytest.raises(AssertionError):
-            read_days(tmp_path, "purge_after_days")
+            _ = read_days(tmp_path, "purge_after_days")
 
 
 class DescribeBootStamp:
@@ -172,7 +172,7 @@ class DescribeConfig:
     def it_refuses_an_empty_quarantine_dir(self):
         """Sweeping the quarantine into itself is not survivable."""
         with pytest.raises(AssertionError):
-            Config(
+            _ = Config(
                 roots=(),
                 prune=frozenset(),
                 keep=frozenset(),
@@ -187,28 +187,28 @@ class DescribeConfigNames:
     def it_refuses_a_quarantine_dir_that_is_a_path(self):
         """A name with a separator cannot be matched against an entry name."""
         with pytest.raises(AssertionError):
-            replace(DEFAULTS, quarantine_dir="a/b")
+            _ = replace(DEFAULTS, quarantine_dir="a/b")
 
     def it_refuses_a_trash_dir_that_is_a_path(self):
         with pytest.raises(AssertionError):
-            replace(DEFAULTS, trash_dir="a/b")
+            _ = replace(DEFAULTS, trash_dir="a/b")
 
     def it_refuses_a_relative_root(self):
         """A relative root resolves against whatever cwd the sweeper has."""
         with pytest.raises(AssertionError):
-            replace(DEFAULTS, roots=(Path("tmp"),))
+            _ = replace(DEFAULTS, roots=(Path("tmp"),))
 
 
 class DescribeLoadConfig:
     def it_refuses_a_directory_that_does_not_exist(self, tmp_path: Path):
         with pytest.raises(MissingSettings):
-            load_config(tmp_path / "absent")
+            _ = load_config(tmp_path / "absent")
 
     def it_refuses_a_directory_with_one_setting_gone(self, tmp_path: Path):
-        seed(tmp_path)
+        _ = seed(tmp_path)
         (tmp_path / "purge-after-days").unlink()
         with pytest.raises(MissingSettings):
-            load_config(tmp_path)
+            _ = load_config(tmp_path)
 
     def it_reads_what_the_installer_wrote(self, tmp_path: Path):
         loaded = load_config(seed(tmp_path))
@@ -223,7 +223,7 @@ class DescribeLoadConfig:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ):
         monkeypatch.setenv("HOME", "/home/someone")
-        seed(tmp_path)
+        _ = seed(tmp_path)
         write(tmp_path, "roots", "~/scratch\n")
         assert load_config(tmp_path).roots == (Path("/home/someone/scratch"),)
 

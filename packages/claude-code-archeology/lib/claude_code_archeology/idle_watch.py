@@ -21,6 +21,8 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 
+from .session import Record, as_list, as_record, loads
+
 THRESHOLD_S = {"waiting": 3 * 60, "idle": 30 * 60, "shell": 30 * 60}
 POLL_S = 60
 REGISTRY = Path("~/.claude/sessions").expanduser()
@@ -78,7 +80,7 @@ class Session:
         return stat.rsplit(")", 1)[1].split()[19] == self.proc_start
 
 
-def parse(raw: dict[str, object]) -> Session:
+def parse(raw: Record) -> Session:
     return Session(
         name=str(raw.get("name", "")),
         cwd=str(raw.get("cwd", "")),
@@ -111,8 +113,10 @@ def work_end(lines: list[str]) -> float | None:
     """
     for line in reversed(lines):
         try:
-            r: dict[str, object] = json.loads(line)
+            r = as_record(loads(line))
         except ValueError:
+            continue
+        if r is None:
             continue
         kind = r.get("type")
         if not (
@@ -157,8 +161,10 @@ def sessions(repo: str, exclude: set[str]) -> list[Session]:
     found: list[Session] = []
     for f in REGISTRY.glob("*.json"):
         try:
-            raw: dict[str, object] = json.loads(f.read_text())
+            raw = as_record(loads(f.read_text()))
         except (OSError, ValueError):
+            continue
+        if raw is None:
             continue
         s = parse(raw)
         if s.cwd.startswith(repo) and s.name not in exclude and s.alive():
@@ -168,20 +174,29 @@ def sessions(repo: str, exclude: set[str]) -> list[Session]:
     return found
 
 
+class Args(argparse.Namespace):
+    repo: str = ""
+    seen: str = ""
+    exclude: list[str] = []
+    prime: bool = False
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     _ = p.add_argument("repo")
     _ = p.add_argument("seen")
     _ = p.add_argument("--exclude", nargs="*", default=[])
     _ = p.add_argument("--prime", action="store_true")
-    a = p.parse_args()
-    repo = str(a.repo)
-    seen_path = Path(str(a.seen))
-    exclude = {str(n) for n in a.exclude}
-    prime = bool(a.prime)
+    a = p.parse_args(namespace=Args())
+    repo = a.repo
+    seen_path = Path(a.seen)
+    exclude = set(a.exclude)
+    prime = a.prime
     seen: set[str] = set()
     if seen_path.exists():
-        seen = {str(k) for k in json.loads(seen_path.read_text())}
+        loaded = as_list(loads(seen_path.read_text()))
+        assert loaded is not None, seen_path
+        seen = {str(k) for k in loaded}
     while True:
         now = time.time()
         hits = [

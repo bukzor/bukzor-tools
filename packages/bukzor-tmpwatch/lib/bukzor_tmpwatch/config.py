@@ -24,7 +24,11 @@ TEMPLATES = Path(__file__).parent / "config.d"
 
 
 class MissingSettings(Exception):
-    """Setting files that must exist do not. Carries the list of paths."""
+    """Setting files that must exist do not."""
+
+    def __init__(self, paths: Sequence[Path]):
+        super().__init__(paths)
+        self.paths: Sequence[Path] = paths
 
 
 @dataclass(frozen=True)

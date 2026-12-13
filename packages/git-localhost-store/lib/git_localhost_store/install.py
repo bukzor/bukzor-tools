@@ -35,7 +35,7 @@ def write_template(hooks: Path) -> None:
     """Install the hook body once, and every trigger as a link to it."""
     hooks.mkdir(parents=True, exist_ok=True)
     shared = hooks / "shared"
-    shutil.copyfile(HOOK, shared)
+    _ = shutil.copyfile(HOOK, shared)
     shared.chmod(0o755)
     for trigger in TRIGGERS:
         link = hooks / trigger
@@ -75,7 +75,7 @@ def write_template_dir(template: Path) -> str:
             f"  Merge {template}/hooks/ into it, or repoint it here."
         )
     else:
-        subprocess.run(
+        _ = subprocess.run(
             ("git", "config", "--global", "init.templateDir", str(template)),
             check=True,
         )

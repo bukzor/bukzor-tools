@@ -141,7 +141,7 @@ def walk(
     kids = sess.children.get(uuid, [])
     mc = user_text_child_count(sess, uuid)
     if should_show(sess, node, len(kids), mc, branches_only):
-        out.write(format_line(node, depth, mc, uuid in active, clock) + "\n")
+        _ = out.write(format_line(node, depth, mc, uuid in active, clock) + "\n")
     new_depth = depth + 1 if mc > 1 else depth
     for k in kids:
         walk(

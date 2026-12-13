@@ -36,7 +36,7 @@ def make_tree(root: Path, relative: str, when: float) -> Path:
     """A file at `root/relative`, with every directory made to look old."""
     leaf = root / relative
     leaf.parent.mkdir(parents=True, exist_ok=True)
-    leaf.write_text("x")
+    _ = leaf.write_text("x")
     age(leaf, when)
     for parent in leaf.parents:
         age(parent, OLD)
@@ -56,15 +56,15 @@ class DescribeParseDatestamp:
 
 class DescribeHasRecentWrite:
     def it_sees_a_write_buried_deep(self, tmp_path: Path):
-        make_tree(tmp_path, "a/b/c.txt", NEW)
+        _ = make_tree(tmp_path, "a/b/c.txt", NEW)
         assert has_recent_write(tmp_path, CUTOFF)
 
     def it_reports_none_when_everything_is_old(self, tmp_path: Path):
-        make_tree(tmp_path, "a/b/c.txt", OLD)
+        _ = make_tree(tmp_path, "a/b/c.txt", OLD)
         assert not has_recent_write(tmp_path, CUTOFF)
 
     def it_does_not_follow_symlinks(self, tmp_path: Path):
-        make_tree(tmp_path, "elsewhere/fresh.txt", NEW)
+        _ = make_tree(tmp_path, "elsewhere/fresh.txt", NEW)
         home = tmp_path / "home"
         home.mkdir()
         (home / "link").symlink_to(tmp_path / "elsewhere")
@@ -75,7 +75,7 @@ class DescribeHasRecentWrite:
 
 class DescribeIsRendezvous:
     def it_says_no_to_a_plain_file(self, tmp_path: Path):
-        (tmp_path / "notes.txt").write_text("x")
+        _ = (tmp_path / "notes.txt").write_text("x")
         assert not is_rendezvous(tmp_path / "notes.txt")
 
     def it_says_no_to_a_directory(self, tmp_path: Path):
@@ -98,8 +98,8 @@ class DescribeIsRendezvous:
 
 class DescribeIdleEntries:
     def it_returns_only_entries_with_no_recent_write(self, tmp_path: Path):
-        make_tree(tmp_path, "stale/deep.txt", OLD)
-        make_tree(tmp_path, "busy/deep.txt", NEW)
+        _ = make_tree(tmp_path, "stale/deep.txt", OLD)
+        _ = make_tree(tmp_path, "busy/deep.txt", NEW)
         assert idle_entries(tmp_path, CUTOFF, keep=()) == [tmp_path / "stale"]
 
     def it_never_sweeps_a_symlink(self, tmp_path: Path):
@@ -120,7 +120,7 @@ class DescribeIdleEntries:
         assert idle_entries(tmp_path, CUTOFF, keep=()) == []
 
     def it_honors_kept_names(self, tmp_path: Path):
-        make_tree(tmp_path, "notes/old.txt", OLD)
+        _ = make_tree(tmp_path, "notes/old.txt", OLD)
         assert idle_entries(tmp_path, CUTOFF, keep={"notes"}) == []
 
 
@@ -143,7 +143,7 @@ class DescribeExpiredBatches:
 
 class DescribeEntryCount:
     def it_counts_every_path_below(self, tmp_path: Path):
-        make_tree(tmp_path, "a/b.txt", OLD)
+        _ = make_tree(tmp_path, "a/b.txt", OLD)
         assert entry_count(tmp_path) == 2
 
 
@@ -152,8 +152,8 @@ class DescribeFreeName:
         assert free_name(tmp_path, "notes.txt") == "notes.txt"
 
     def it_steps_past_each_name_already_taken(self, tmp_path: Path):
-        (tmp_path / "notes.txt").write_text("x")
-        (tmp_path / "notes.txt~1").write_text("x")
+        _ = (tmp_path / "notes.txt").write_text("x")
+        _ = (tmp_path / "notes.txt~1").write_text("x")
         assert free_name(tmp_path, "notes.txt") == "notes.txt~2"
 
     def it_steps_over_a_dangling_symlink(self, tmp_path: Path):
@@ -164,7 +164,7 @@ class DescribeFreeName:
 
 class DescribeProcQuarantine:
     def it_moves_an_idle_entry_into_a_dated_batch(self, tmp_path: Path):
-        make_tree(tmp_path, "stale/deep.txt", OLD)
+        _ = make_tree(tmp_path, "stale/deep.txt", OLD)
         assert list(proc_quarantine(tmp_path, NOW, CUTOFF, TODAY, False)) == [
             Change("quarantine", tmp_path, "stale")
         ]
@@ -172,35 +172,35 @@ class DescribeProcQuarantine:
 
     def it_never_quarantines_the_quarantine_itself(self, tmp_path: Path):
         """Renaming a directory into its own subdirectory cannot be undone."""
-        make_tree(tmp_path, f"{QUARANTINE}/2026-05-30/recent.txt", OLD)
+        _ = make_tree(tmp_path, f"{QUARANTINE}/2026-05-30/recent.txt", OLD)
         assert list(proc_quarantine(tmp_path, NOW, CUTOFF, TODAY, False)) == []
         assert (tmp_path / QUARANTINE / "2026-05-30/recent.txt").exists()
 
     def it_honors_a_renamed_quarantine(self, tmp_path: Path):
-        make_tree(tmp_path, "stale/deep.txt", OLD)
+        _ = make_tree(tmp_path, "stale/deep.txt", OLD)
         config = replace(NOW, quarantine_dir="attic")
-        list(proc_quarantine(tmp_path, config, CUTOFF, TODAY, False))
+        _ = list(proc_quarantine(tmp_path, config, CUTOFF, TODAY, False))
         assert (tmp_path / "attic/2026-06-01/stale/deep.txt").exists()
 
     def it_exempts_the_names_the_config_keeps(self, tmp_path: Path):
-        make_tree(tmp_path, "notes/old.txt", OLD)
+        _ = make_tree(tmp_path, "notes/old.txt", OLD)
         config = replace(NOW, keep=frozenset({"notes"}))
         assert list(proc_quarantine(tmp_path, config, CUTOFF, TODAY, False)) == []
         assert (tmp_path / "notes/old.txt").exists()
 
     def it_waits_the_configured_number_of_days(self, tmp_path: Path):
         """A day short of the wait is not idle yet."""
-        make_tree(tmp_path, "stale/deep.txt", CUTOFF - 9 * 86400)
+        _ = make_tree(tmp_path, "stale/deep.txt", CUTOFF - 9 * 86400)
         config = replace(NOW, quarantine_after_days=10)
         assert list(proc_quarantine(tmp_path, config, CUTOFF, TODAY, False)) == []
         assert (tmp_path / "stale/deep.txt").exists()
 
     def it_keeps_both_when_a_name_is_quarantined_twice_in_a_day(self, tmp_path: Path):
         """Two sweeps in one day can meet the same name twice."""
-        make_tree(tmp_path, "notes.txt", OLD)
-        list(proc_quarantine(tmp_path, NOW, CUTOFF, TODAY, False))
-        make_tree(tmp_path, "notes.txt", OLD)
-        list(proc_quarantine(tmp_path, NOW, CUTOFF, TODAY, False))
+        _ = make_tree(tmp_path, "notes.txt", OLD)
+        _ = list(proc_quarantine(tmp_path, NOW, CUTOFF, TODAY, False))
+        _ = make_tree(tmp_path, "notes.txt", OLD)
+        _ = list(proc_quarantine(tmp_path, NOW, CUTOFF, TODAY, False))
         batch = tmp_path / QUARANTINE / "2026-06-01"
         assert sorted(path.name for path in batch.iterdir()) == [
             "notes.txt",
@@ -208,9 +208,9 @@ class DescribeProcQuarantine:
         ]
 
     def it_names_the_collision_it_reports(self, tmp_path: Path):
-        make_tree(tmp_path, "notes.txt", OLD)
-        list(proc_quarantine(tmp_path, NOW, CUTOFF, TODAY, False))
-        make_tree(tmp_path, "notes.txt", OLD)
+        _ = make_tree(tmp_path, "notes.txt", OLD)
+        _ = list(proc_quarantine(tmp_path, NOW, CUTOFF, TODAY, False))
+        _ = make_tree(tmp_path, "notes.txt", OLD)
         assert list(proc_quarantine(tmp_path, NOW, CUTOFF, TODAY, False)) == [
             Change("quarantine", tmp_path, "notes.txt~1")
         ]
@@ -222,7 +222,7 @@ class DescribeProcQuarantine:
         )
 
     def it_changes_nothing_when_dry(self, tmp_path: Path):
-        make_tree(tmp_path, "stale/deep.txt", OLD)
+        _ = make_tree(tmp_path, "stale/deep.txt", OLD)
         assert list(proc_quarantine(tmp_path, NOW, CUTOFF, TODAY, True)) == [
             Change("quarantine", tmp_path, "stale")
         ]
@@ -231,19 +231,19 @@ class DescribeProcQuarantine:
 
 class DescribeProcPurge:
     def it_deletes_an_expired_batch(self, tmp_path: Path):
-        make_tree(tmp_path, f"{QUARANTINE}/2026-01-01/old.txt", OLD)
+        _ = make_tree(tmp_path, f"{QUARANTINE}/2026-01-01/old.txt", OLD)
         assert list(proc_purge(tmp_path, NOW, TODAY, False)) == [
             Change("purge", tmp_path, "2026-01-01", " (1 entries)")
         ]
         assert not (tmp_path / QUARANTINE / "2026-01-01").exists()
 
     def it_keeps_a_batch_younger_than_the_purge_wait(self, tmp_path: Path):
-        make_tree(tmp_path, f"{QUARANTINE}/2026-05-30/recent.txt", OLD)
+        _ = make_tree(tmp_path, f"{QUARANTINE}/2026-05-30/recent.txt", OLD)
         assert list(proc_purge(tmp_path, NOW, TODAY, False)) == []
         assert (tmp_path / QUARANTINE / "2026-05-30/recent.txt").exists()
 
     def it_changes_nothing_when_dry(self, tmp_path: Path):
-        make_tree(tmp_path, f"{QUARANTINE}/2026-01-01/old.txt", OLD)
+        _ = make_tree(tmp_path, f"{QUARANTINE}/2026-01-01/old.txt", OLD)
         assert list(proc_purge(tmp_path, NOW, TODAY, True)) == [
             Change("purge", tmp_path, "2026-01-01", " (1 entries)")
         ]

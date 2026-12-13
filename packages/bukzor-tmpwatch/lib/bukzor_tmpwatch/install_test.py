@@ -29,25 +29,25 @@ class DescribeProcInstall:
 
     def it_creates_a_missing_target(self, tmp_path: Path):
         target = tmp_path / "config/systemd/user"
-        proc_install(target)
+        _ = proc_install(target)
         assert (target / UNITS[0]).is_file()
 
     def it_replaces_an_older_copy(self, tmp_path: Path):
         stale = tmp_path / UNITS[0]
-        stale.write_text("[Unit]\nDescription=stale\n")
-        proc_install(tmp_path)
+        _ = stale.write_text("[Unit]\nDescription=stale\n")
+        _ = proc_install(tmp_path)
         assert "stale" not in stale.read_text()
 
     def it_links_rather_than_copies(self, tmp_path: Path):
         """A copy is a unit that silently stops matching the package."""
-        proc_install(tmp_path)
+        _ = proc_install(tmp_path)
         linked = tmp_path / UNITS[0]
         assert linked.is_symlink()
         assert linked.resolve() == (HERE / UNITS[0]).resolve()
 
     def it_relinks_an_existing_link(self, tmp_path: Path):
-        proc_install(tmp_path)
-        proc_install(tmp_path)
+        _ = proc_install(tmp_path)
+        _ = proc_install(tmp_path)
         assert (tmp_path / UNITS[0]).is_symlink()
 
 
@@ -60,14 +60,14 @@ class DescribeProcWriteSettings:
 
     def it_writes_settings_the_command_can_load(self, tmp_path: Path):
         """The whole point: after this, bukzor-tmpwatch has what it needs."""
-        proc_write_settings(tmp_path)
+        _ = proc_write_settings(tmp_path)
         assert missing_settings(tmp_path) == []
         assert load_config(tmp_path).quarantine_dir == "lost-and-found"
 
     def it_never_overwrites_an_answer_already_given(self, tmp_path: Path):
         """These are the user's files; an upgrade must not silently reset them."""
         mine = tmp_path / "purge-after-days"
-        mine.write_text("90\n")
+        _ = mine.write_text("90\n")
         assert proc_write_settings(tmp_path) == [
             tmp_path / name for name in setting_names() if name != "purge-after-days"
         ]

@@ -19,13 +19,35 @@ from collections import defaultdict
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import cast
 
-Record = Mapping[str, Any]
-JsonValue = Record | list[Any] | str | int | float | bool | None
+type JsonValue = (
+    Mapping[str, JsonValue] | list[JsonValue] | str | int | float | bool | None
+)
 """What a record's fields hold. Content lists are heterogeneous in practice:
 malformed and truncated records are normal in this format, so anything read
 out of one gets an isinstance check before it is used."""
+Record = Mapping[str, JsonValue]
+
+
+def loads(text: str) -> JsonValue:
+    """`json.loads`, typed: the result is a JsonValue, narrowed by the caller."""
+    return cast(JsonValue, json.loads(text))
+
+
+def as_str(value: JsonValue) -> str | None:
+    """`value` if it is a str, else None (missing and wrong-typed alike)."""
+    return value if isinstance(value, str) else None
+
+
+def as_record(value: JsonValue) -> Record | None:
+    """`value` if it is a JSON object, else None."""
+    return value if isinstance(value, Mapping) else None
+
+
+def as_list(value: JsonValue) -> list[JsonValue] | None:
+    """`value` if it is a JSON array, else None."""
+    return value if isinstance(value, list) else None
 
 
 @dataclass(frozen=True)
@@ -35,19 +57,19 @@ class Node:
 
     @property
     def uuid(self) -> str | None:
-        return self.record.get("uuid")
+        return as_str(self.record.get("uuid"))
 
     @property
     def parent_uuid(self) -> str | None:
-        return self.record.get("parentUuid")
+        return as_str(self.record.get("parentUuid"))
 
     @property
     def type(self) -> str:
-        return self.record.get("type", "?")
+        return as_str(self.record.get("type")) or "?"
 
     @property
     def timestamp(self) -> str | None:
-        return self.record.get("timestamp")
+        return as_str(self.record.get("timestamp"))
 
 
 @dataclass
@@ -60,7 +82,7 @@ class Session:
     @property
     def session_id(self) -> str | None:
         for n in self.nodes:
-            sid = n.record.get("sessionId")
+            sid = as_str(n.record.get("sessionId"))
             if sid:
                 return sid
         return None
@@ -230,7 +252,9 @@ class Session:
         >>> sess.cwd(among=sess.ancestors_of("b"))
         '/one'
         """
-        found = [n.record["cwd"] for n in (among or self.nodes) if n.record.get("cwd")]
+        found = [
+            cwd for n in (among or self.nodes) if (cwd := as_str(n.record.get("cwd")))
+        ]
         return found[-1] if found else None
 
 
@@ -259,12 +283,13 @@ def is_user_text(node: Node) -> bool:
     """
     if node.type != "user":
         return False
-    msg: Record | None = node.record.get("message")
-    if not isinstance(msg, Mapping):
+    msg = as_record(node.record.get("message"))
+    if msg is None:
         return False
-    content: str | list[JsonValue] | None = msg.get("content")
+    content = msg.get("content")
     if isinstance(content, str):
         return True
+    content = as_list(content)
     first = content[0] if content else None
     return isinstance(first, Mapping) and first.get("type") != "tool_result"
 
@@ -282,10 +307,16 @@ def parse_jsonl(text_lines: Iterator[tuple[int, str]]) -> Iterator[Node]:
         if not raw:
             continue
         try:
-            rec = json.loads(raw)
+            rec = loads(raw)
         except json.JSONDecodeError as e:
             print(
                 f"warn: skipping malformed JSONL at line {line_no}: {e}",
+                file=sys.stderr,
+            )
+            continue
+        if not isinstance(rec, Mapping):
+            print(
+                f"warn: skipping non-object JSONL at line {line_no}",
                 file=sys.stderr,
             )
             continue

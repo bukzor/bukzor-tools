@@ -16,15 +16,20 @@ from . import tree as tree_mod
 from .timefmt import Clock
 
 
-def parse_args() -> argparse.Namespace:
+class Args(argparse.Namespace):
+    path: Path = Path()
+    branches_only: bool = False
+
+
+def parse_args() -> Args:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("path", type=Path, help="session JSONL file")
-    p.add_argument(
+    _ = p.add_argument("path", type=Path, help="session JSONL file")
+    _ = p.add_argument(
         "--branches-only",
         action="store_true",
         help="show only branch points, their children, and tips",
     )
-    return p.parse_args()
+    return p.parse_args(namespace=Args())
 
 
 def main() -> int:

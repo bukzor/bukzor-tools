@@ -18,6 +18,7 @@ import sys
 import time
 from collections.abc import Iterable, Mapping
 from pathlib import Path
+from typing import cast
 
 from .watch import Sighting, acknowledged, add_url, fetch_updated, read_urls, triage
 
@@ -25,18 +26,30 @@ CONFIG = Path.home() / ".config/upstream-replies.txt"
 STATE = Path.home() / ".local/state/upstream-replies.json"
 RC_INTERVAL_SEC = 6 * 3600
 
+type JsonValue = (
+    None | bool | int | float | str | list[JsonValue] | dict[str, JsonValue]
+)
+
 
 def read_config() -> str:
     return CONFIG.read_text() if CONFIG.exists() else ""
 
 
 def read_state() -> dict[str, str]:
-    return json.loads(STATE.read_text()) if STATE.exists() else {}
+    if not STATE.exists():
+        return {}
+    data = cast(JsonValue, json.loads(STATE.read_text()))
+    assert isinstance(data, dict), data
+    state: dict[str, str] = {}
+    for url, updated in data.items():
+        assert isinstance(updated, str), (url, updated)
+        state[url] = updated
+    return state
 
 
 def write_state(state: dict[str, str]) -> None:
     STATE.parent.mkdir(parents=True, exist_ok=True)
-    STATE.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n")
+    _ = STATE.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n")
 
 
 def checked_recently() -> bool:
@@ -53,7 +66,7 @@ def format_news(
     """
     lines = [
         f"UPSTREAM REPLY? {sighting.url}"
-        f" -- activity {sighting.updated}, acked {state[sighting.url]}"
+        + f" -- activity {sighting.updated}, acked {state[sighting.url]}"
         for sighting in news
     ]
     if not lines:
@@ -66,7 +79,7 @@ def format_news(
 def proc_add(url: str) -> int:
     _ = fetch_updated(url)  # reject unwatchable URLs before writing them down
     CONFIG.parent.mkdir(parents=True, exist_ok=True)
-    CONFIG.write_text(add_url(read_config(), url))
+    _ = CONFIG.write_text(add_url(read_config(), url))
     print(f"watching {url}")
     return 0
 
@@ -86,19 +99,25 @@ def proc_check(rc_mode: bool) -> int:
     return 0 if news else 1
 
 
+class Args(argparse.Namespace):
+    rc: bool = False
+    command: str | None = None
+    url: str = ""
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--rc",
         action="store_true",
         help="shell-startup mode: 6h-throttled, and does not acknowledge",
     )
     subcommands = parser.add_subparsers(dest="command")
     watch = subcommands.add_parser("add", help="watch another issue thread")
-    watch.add_argument("url")
-    args = parser.parse_args()
+    _ = watch.add_argument("url")
+    args = parser.parse_args(namespace=Args())
 
     if args.command == "add":
         return proc_add(args.url)

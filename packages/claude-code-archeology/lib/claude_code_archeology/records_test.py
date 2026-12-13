@@ -6,14 +6,14 @@ that carries none.
 """
 
 from .records import records
-from .session import Node, Record
+from .session import JsonValue, Node, Record
 
 
 def nodes(*recs: Record) -> list[Node]:
     return [Node(i, rec) for i, rec in enumerate(recs, 1)]
 
 
-def talk(session: str, stamp: str, **fields: object) -> Record:
+def talk(session: str, stamp: str, **fields: JsonValue) -> Record:
     return {"sessionId": session, "timestamp": stamp, **fields}
 
 

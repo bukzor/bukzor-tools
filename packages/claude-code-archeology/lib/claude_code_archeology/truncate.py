@@ -50,7 +50,7 @@ from pathlib import Path
 
 from . import session as session_mod
 from .branch_extract import resolve_ref, rewrite, write_jsonl
-from .session import JsonValue, Node, Record, Session
+from .session import Node, Record, Session, as_list, as_record, as_str, loads
 
 LIVE_SECONDS = 60
 """A transcript this recently modified is presumed to have a live writer."""
@@ -66,11 +66,11 @@ def content_blocks(node: Node) -> list[Record]:
     >>> content_blocks(Node(1, {"type": "mode", "mode": "default"}))
     []
     """
-    msg: Record | None = node.record.get("message")
-    if not isinstance(msg, Mapping):
+    msg = as_record(node.record.get("message"))
+    if msg is None:
         return []
-    content: str | list[JsonValue] | None = msg.get("content")
-    if not isinstance(content, list):
+    content = as_list(msg.get("content"))
+    if content is None:
         return []
     return [b for b in content if isinstance(b, Mapping)]
 
@@ -95,10 +95,12 @@ def dangling_tool_uses(nodes: Sequence[Node]) -> set[str]:
     for node in nodes:
         for block in content_blocks(node):
             kind = block.get("type")
-            if kind == "tool_use" and isinstance(block.get("id"), str):
-                uses.add(block["id"])
-            elif kind == "tool_result" and isinstance(block.get("tool_use_id"), str):
-                results.add(block["tool_use_id"])
+            use_id = as_str(block.get("id"))
+            result_id = as_str(block.get("tool_use_id"))
+            if kind == "tool_use" and use_id is not None:
+                uses.add(use_id)
+            elif kind == "tool_result" and result_id is not None:
+                results.add(result_id)
     return uses - results
 
 
@@ -141,8 +143,7 @@ def dangling_leaf(kept: Sequence[Node]) -> str | None:
     leaf: str | None = None
     for node in kept:
         if node.type == "last-prompt":
-            raw = node.record.get("leafUuid")
-            leaf = raw if isinstance(raw, str) else None
+            leaf = as_str(node.record.get("leafUuid"))
     if leaf is None or leaf in kept_uuids:
         return None
     return leaf
@@ -198,9 +199,9 @@ def repoint_leaf_line(raw_line: str, leaf: str) -> str:
     >>> repoint_leaf_line('{"type": "last-prompt", "leafUuid": "gone"}\\n', "a")
     '{"type": "last-prompt", "leafUuid": "a"}\\n'
     """
-    rec = json.loads(raw_line)
-    rec["leafUuid"] = leaf
-    return json.dumps(rec) + "\n"
+    rec = as_record(loads(raw_line))
+    assert rec is not None, raw_line
+    return json.dumps({**rec, "leafUuid": leaf}) + "\n"
 
 
 def write_truncated(path: Path, kept_raw: Sequence[str], backup_dir: Path) -> Path:
@@ -213,46 +214,61 @@ def write_truncated(path: Path, kept_raw: Sequence[str], backup_dir: Path) -> Pa
     backup = backup_dir / f"{path.stem}.pre-truncate.{stamp}{path.suffix}"
     assert not backup.exists(), backup
     backup_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(path, backup)
+    _ = shutil.copy2(path, backup)
     tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text("".join(kept_raw))
-    tmp.replace(path)
+    _ = tmp.write_text("".join(kept_raw))
+    _ = tmp.replace(path)
     return backup
 
 
-def parse_args() -> argparse.Namespace:
+class Args(argparse.Namespace):
+    path: Path = Path()
+    ref: str | None = None
+    match: str | None = None
+    check: bool = False
+    write: bool = False
+    in_place: bool = False
+    session_id: str | None = None
+    backup_dir: Path | None = None
+    force_live: bool = False
+    repoint_leaf: bool = False
+
+
+def parse_args() -> Args:
     p = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    p.add_argument("path", type=Path, help="session or subagent JSONL")
-    p.add_argument(
+    _ = p.add_argument("path", type=Path, help="session or subagent JSONL")
+    _ = p.add_argument(
         "ref", nargs="?", help="uuid or line number of the first record to drop"
     )
-    p.add_argument("--match", help="regex; first matching raw line is the cut point")
-    p.add_argument("--check", action="store_true", help="diagnose the tail; no cut")
-    p.add_argument(
+    _ = p.add_argument(
+        "--match", help="regex; first matching raw line is the cut point"
+    )
+    _ = p.add_argument("--check", action="store_true", help="diagnose the tail; no cut")
+    _ = p.add_argument(
         "--write",
         action="store_true",
         help="write the kept prefix as a new session; prints its path (default: dry run)",
     )
-    p.add_argument(
+    _ = p.add_argument(
         "--in-place", action="store_true", help="cut the file itself, keeping its id"
     )
-    p.add_argument(
+    _ = p.add_argument(
         "--session-id", default=None, help="id for the new session (default: uuid4)"
     )
-    p.add_argument(
+    _ = p.add_argument(
         "--backup-dir", type=Path, default=None, help="default: beside the file"
     )
-    p.add_argument(
+    _ = p.add_argument(
         "--force-live", action="store_true", help="cut even a recently-written file"
     )
-    p.add_argument(
+    _ = p.add_argument(
         "--repoint-leaf",
         action="store_true",
         help="re-anchor a kept last-prompt whose leafUuid was dropped",
     )
-    args = p.parse_args()
+    args = p.parse_args(namespace=Args())
     if args.check == bool(args.ref or args.match) or (args.ref and args.match):
         p.error("name a cut point (ref | --match) or diagnose with --check")
     if args.repoint_leaf and not args.in_place:
@@ -282,9 +298,11 @@ def main() -> int:
 
     with args.path.open() as f:
         raw = f.readlines()
-    target = (
-        find_match(sess, raw, args.match) if args.match else resolve_ref(sess, args.ref)
-    )
+    if args.match:
+        target = find_match(sess, raw, args.match)
+    else:
+        assert args.ref is not None  # parse_args: a cut point or --check
+        target = resolve_ref(sess, args.ref)
     kept_nodes = [n for n in sess.nodes if n.line < target.line]
     if not kept_nodes:
         print(f"cut at {describe(target)} keeps nothing; refusing", file=sys.stderr)
@@ -294,7 +312,7 @@ def main() -> int:
     print(f"new tail: {describe(kept_nodes[-1])}", file=sys.stderr)
     print(
         f"keeps {target.line - 1} of {len(raw)} lines"
-        f" ({len(sess.nodes) - len(kept_nodes)} records dropped)",
+        + f" ({len(sess.nodes) - len(kept_nodes)} records dropped)",
         file=sys.stderr,
     )
 
@@ -310,7 +328,7 @@ def main() -> int:
     if leaf and not args.repoint_leaf:
         print(
             f"note: kept last-prompt anchors on dropped {leaf!r};"
-            " --in-place wants --repoint-leaf (a new session re-anchors itself)",
+            + " --in-place wants --repoint-leaf (a new session re-anchors itself)",
             file=sys.stderr,
         )
     if args.in_place:
@@ -325,7 +343,7 @@ def main() -> int:
 
 
 def cut_in_place(
-    args: argparse.Namespace,
+    args: Args,
     raw: Sequence[str],
     kept_nodes: Sequence[Node],
     cut_line: int,
@@ -336,7 +354,7 @@ def cut_in_place(
     if age < LIVE_SECONDS and not args.force_live:
         print(
             f"REFUSED: modified {age:.0f}s ago -- stop the writer first"
-            " (--force-live overrides)",
+            + " (--force-live overrides)",
             file=sys.stderr,
         )
         return 4
@@ -354,9 +372,7 @@ def cut_in_place(
     return 0
 
 
-def cut_new_session(
-    args: argparse.Namespace, sess: Session, kept_nodes: Sequence[Node]
-) -> int:
+def cut_new_session(args: Args, sess: Session, kept_nodes: Sequence[Node]) -> int:
     """Impure: land the kept prefix as a fresh resumable session."""
     new_sid = args.session_id or str(uuidlib.uuid4())
     out = session_mod.project_dir_for(sess.path) / f"{new_sid}.jsonl"
@@ -367,7 +383,7 @@ def cut_new_session(
     count = write_jsonl(rewrite(kept_nodes, anchor, new_sid), out)
     print(
         f"wrote {count} records; resume:"
-        f" cd {sess.cwd(among=list(kept_nodes))} && claude --resume {new_sid}",
+        + f" cd {sess.cwd(among=list(kept_nodes))} && claude --resume {new_sid}",
         file=sys.stderr,
     )
     print(out)

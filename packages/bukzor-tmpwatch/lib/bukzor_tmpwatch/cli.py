@@ -33,38 +33,54 @@ from .sweep import Change, proc_purge, proc_quarantine
 PAST = {"quarantine": "quarantined", "purge": "purged"}
 
 
-def parse_args(argv: Sequence[str]) -> argparse.Namespace:
+class Args(argparse.Namespace):
+    """The parsed command line, typed."""
+
+    root: list[Path]
+    write: bool
+    quarantine_after: int | None
+    purge_after: int | None
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.root = []
+        self.write = False
+        self.quarantine_after = None
+        self.purge_after = None
+
+
+def parse_args(argv: Sequence[str]) -> Args:
     parser = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "root",
         nargs="*",
         type=Path,
         help="sweep these roots instead of the configured ones",
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "-w",
         "--write",
         action="store_true",
         help="actually move and delete; without it, only report",
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--quarantine-after",
         type=whole_days,
         default=None,
         metavar="DAYS",
         help="override the quarantine-after-days setting",
     )
-    parser.add_argument(
+    _ = parser.add_argument(
         "--purge-after",
         type=whole_days,
         default=None,
         metavar="DAYS",
         help="override the purge-after-days setting",
     )
-    return parser.parse_args(argv)
+    return parser.parse_args(argv, namespace=Args())
 
 
 def whole_days(value: str) -> int:
@@ -123,7 +139,7 @@ def remembering(changes: Iterable[Change], seen: list[Change]) -> Iterator[Chang
         yield change
 
 
-def settings(args: argparse.Namespace) -> Config:
+def settings(args: Args) -> Config:
     """The configuration this run should use, with any flag applied over it."""
     config = load_config(config_dir())
     if args.quarantine_after is not None:
@@ -137,14 +153,13 @@ def main() -> int:
     # Die quietly when a reader such as head(1) goes away, the way any filter
     # does, rather than raising BrokenPipeError out of print(). Every move and
     # delete has already happened by the time anything is printed.
-    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    _ = signal.signal(signal.SIGPIPE, signal.SIG_DFL)
     args = parse_args(sys.argv[1:])
     try:
         config = settings(args)
     except MissingSettings as error:
         # Defaulting would let this delete things by a rule nobody chose.
-        (missing,) = error.args
-        for path in missing:
+        for path in error.paths:
             print(f"no such setting: {path}", file=sys.stderr)
         print("run bukzor-tmpwatch-install to write the defaults", file=sys.stderr)
         return 2
@@ -177,7 +192,7 @@ def main() -> int:
     if seen and dry_run:
         # Through a pipe stdout is block-buffered and stderr is not, so without
         # this the hint overtakes the report it is commenting on.
-        sys.stdout.flush()
+        _ = sys.stdout.flush()
         # The default is the opposite of tmpwatch's, so say so once.
         print(f"nothing changed; --write to apply these {len(seen)}", file=sys.stderr)
     return 0

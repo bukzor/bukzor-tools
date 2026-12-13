@@ -842,7 +842,7 @@ class LineRunDedup:
     never takes a second hop.
     """
 
-    MIN_LINES = 5
+    MIN_LINES = 10
     # Of the earlier prints of a line, how many recent ones to try a run from.
     MAX_CANDIDATES = 64
 

@@ -83,13 +83,24 @@ a subtraction the owner may or may not want; none is a defect.
       (owner's frame, 2026-12-13 session `jsonl-display-types`: the log's
       utility is a frozen, repeatable record of what happened; nothing the
       agent saw may be truncated or summarized away):
-  - [x] Line-run back-references (`display.LineRunDedup`): a run of >=5
+  - [x] Line-run back-references (`display.LineRunDedup`): a run of >=10
         body lines identical to a run printed earlier becomes one gutter line,
         `┊≡ [412.3] L12-49` (lines counted from the section header as 0;
         the sketched `38 lines =` count dropped as implied by the range),
         pointing only at literal lines (no second hop). Reference log:
-        2,137k → 1,598k chars/4 tokens; `display_test.expand` resolves the
-        references back to the full log byte-for-byte.
+        2,137k → 1,626k chars/4 tokens in 523 references; `display_test.expand`
+        resolves them back to the full log byte-for-byte. The minimum was 5
+        (1,598k, 1,088 references) until a readability spot check: half the
+        references covered under 10 lines, each a hop for little saving.
+  - [ ] A body that mostly repeats one earlier print of the same thing (a
+        file re-read or re-`cat` after edits) prints as a diff from that one
+        print, not as back-references. Literal-only references turn a file
+        printed many times into a patchwork: the reference log's `[100.25]`
+        `cat` of `kernel-to-tea-bridge.md` is 15 references into 5 sections
+        across 96 turns. Open: how to pick "the same thing" (path? best
+        overlap?), and a diff notation that stays exact and gutter-marked like
+        `┊≡`. Subsumes the snapshot-diff item below if snapshots ever print
+        file contents.
   - [ ] Compaction summaries in their own box style, not USER, with the
         boundary's metadata in its header; shown in full (their omissions
         and errors shape everything after)

@@ -153,16 +153,16 @@ def render_log(texts: list[tuple[str, Text]], dedup: LineRunDedup | None) -> str
 
 class DescribeLineRunDedup:
     def it_expands_back_to_the_full_log(self):
-        texts = sections(passage(8))
+        texts = sections(passage(12))
         full = render_log(texts, None)
         log = render_log(texts, LineRunDedup())
         assert len(log) < len(full)
         assert expand(log) == full
 
     def it_points_every_repeat_at_the_literal_first_print(self):
-        log = render_log(sections(passage(8)), LineRunDedup()).split("\n")
-        assert log.count("┊≡ [1] L2-9") == 2, log
+        log = render_log(sections(passage(12)), LineRunDedup()).split("\n")
+        assert log.count("┊≡ [1] L2-13") == 2, log
 
-    def it_prints_runs_shorter_than_five_lines_in_full(self):
-        texts = sections(passage(4))
+    def it_prints_runs_shorter_than_ten_lines_in_full(self):
+        texts = sections(passage(9))
         assert render_log(texts, LineRunDedup()) == render_log(texts, None)

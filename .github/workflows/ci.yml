@@ -10,5 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+      # load .envrc (PYRIGHT, among others) into every later step, as a local shell would
+      - run: sudo apt-get install -y direnv && direnv allow . && direnv export gha >> "$GITHUB_ENV"
       - run: uv sync --all-packages
-      - run: uv run pre-commit run --all-files
+      - run: pre-commit run --all-files

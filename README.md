@@ -45,10 +45,13 @@ maintenance.
 
 ## Develop
 
+`.envrc` puts `.venv/bin` on `PATH` and selects basedpyright:
+
 ```bash
+direnv allow
 uv sync --all-packages
-uv run pytest
-uv run pre-commit run --all-files
+pytest
+pre-commit run --all-files
 ```
 
 ## Adding a tool

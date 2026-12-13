@@ -83,12 +83,13 @@ a subtraction the owner may or may not want; none is a defect.
       (owner's frame, 2026-12-13 session `jsonl-display-types`: the log's
       utility is a frozen, repeatable record of what happened; nothing the
       agent saw may be truncated or summarized away):
-  - [ ] Line-run back-references: a run of >=5 lines identical to a run
-        printed earlier becomes one gutter line, e.g.
-        `┊≡ 38 lines = [412.3] L12-49`, pointing only at literal lines (no
-        second hop). Measured on one 1.6M-token log: about 89k tokens saved at
-        5 lines (before restoring full attachment text), about 500k after.
-        Prototype: `~/trash/measure-line-run-dedup.py`
+  - [x] Line-run back-references (`display.LineRunDedup`): a run of >=5
+        body lines identical to a run printed earlier becomes one gutter line,
+        `┊≡ [412.3] L12-49` (lines counted from the section header as 0;
+        the sketched `38 lines =` count dropped as implied by the range),
+        pointing only at literal lines (no second hop). Reference log:
+        2,137k → 1,598k chars/4 tokens; `display_test.expand` resolves the
+        references back to the full log byte-for-byte.
   - [ ] Compaction summaries in their own box style, not USER, with the
         boundary's metadata in its header; shown in full (their omissions
         and errors shape everything after)

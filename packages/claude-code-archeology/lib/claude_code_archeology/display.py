@@ -3,6 +3,8 @@
 Reads JSONL records from stdin and renders them as a structured, role-labeled
 transcript on stderr. The final `result.result` (if any) is written to stdout
 so a downstream pipeline can capture it independently of the rendered log.
+A run of lines already printed is shown as a `┊≡` reference to its first
+print (see `LineRunDedup`).
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ import os
 import re
 import signal
 import sys
+from collections import defaultdict
 from collections.abc import Callable, Generator
 from dataclasses import dataclass
 from typing import NamedTuple, TextIO, TypeGuard, TypeIs, final, override
@@ -97,21 +100,34 @@ class colorize(NamedTuple):
     code: str | None = None
 
 
-Text = list[colorize | str]
+class BodyLine(NamedTuple):
+    """One line of a section's body: the renderer's gutter, then text verbatim.
+    Only these lines are candidates for `LineRunDedup`."""
+
+    gutter: colorize
+    text: str
+
+
+Text = list[colorize | BodyLine | str]
 """Formatter output: styled spans, with bare strings as unstyled spans."""
+
+
+def _render_span(span: colorize | str, use_color: bool) -> str:
+    if isinstance(span, str):
+        return span
+    elif span.code and use_color:
+        return f"{span.code}{span.text}{Color.RESET}"
+    else:
+        return span.text
 
 
 def render(text: Text, use_color: bool) -> str:
     """Flatten Text into a string, applying ANSI codes when `use_color`."""
     return "".join(
         (
-            span
-            if isinstance(span, str)
-            else (
-                f"{span.code}{span.text}{Color.RESET}"
-                if span.code and use_color
-                else span.text
-            )
+            _render_span(span.gutter, use_color) + span.text
+            if isinstance(span, BodyLine)
+            else _render_span(span, use_color)
         )
         for span in text
     )
@@ -168,7 +184,7 @@ def format_boxed_message(
     """Format a message with a boxed header and colored border"""
     parts: Text = [colorize(f"┌─ {state} {label}", Color.to_bright[color])]
     for line in text.split("\n"):
-        parts += ["\n", colorize("│ ", color), line]
+        parts += ["\n", BodyLine(colorize("│ ", color), line)]
     return parts
 
 
@@ -319,7 +335,7 @@ def format_tool_use(content: Content, state: State) -> Text:
         else:
             value_str = json.dumps(value, indent=2)
         for line in value_str.split("\n"):
-            parts += ["\n", colorize("║   ", Color.MAGENTA), line]
+            parts += ["\n", BodyLine(colorize("║   ", Color.MAGENTA), line)]
 
     return parts
 
@@ -417,7 +433,7 @@ def format_hook_attachment(att: Content, state: State, att_type: str) -> Text:
     parts: Text = [colorize(f"{marker} {state} {' '.join(summary)}", color)]
     if stderr:
         for line in stderr.split("\n"):
-            parts += ["\n", colorize("│ ", color), line]
+            parts += ["\n", BodyLine(colorize("│ ", color), line)]
     return parts
 
 
@@ -484,7 +500,7 @@ def format_diagnostics(att: Content, state: State) -> Text:
     for f in files:
         uri = f.get("uri", "?")
         for d in _diagnostics(f):
-            parts += ["\n", colorize("│ ", color), _diagnostic_line(uri, d)]
+            parts += ["\n", BodyLine(colorize("│ ", color), _diagnostic_line(uri, d))]
     return parts
 
 
@@ -806,6 +822,116 @@ def format_item(content: Content, state: State) -> Generator[tuple[Output, State
         yield Output(format_unknown("item_type", content, state)), state
 
 
+@dataclass
+class _PrintedBody:
+    label: str
+    first_line: int
+    """Line number of `lines[0]`, counting the section's header as line 0."""
+    lines: list[str | None]
+    """Text of each printed line; None for a back-reference."""
+
+
+@final
+class LineRunDedup:
+    """Print a run of body lines already printed verbatim as a reference to them.
+
+    `┊≡ [412.3] L12-49` stands for lines 12 through 49 of section [412.3],
+    counting its header line as 0, each redrawn in the referring section's
+    gutter. The marker sits where the gutter goes, so no body text can forge
+    it. A reference points only at literally printed lines: resolving one
+    never takes a second hop.
+    """
+
+    MIN_LINES = 5
+    # Of the earlier prints of a line, how many recent ones to try a run from.
+    MAX_CANDIDATES = 64
+
+    def __init__(self) -> None:
+        self.bodies: list[_PrintedBody] = []
+        self.index: defaultdict[str, list[tuple[int, int]]] = defaultdict(list)
+
+    def __call__(self, text: Text, label: str) -> Text:
+        """`text`, a section headed by `label`, with repeated runs referenced."""
+        out: Text = []
+        line_no = 0
+        i = 0
+        while i < len(text):
+            span = text[i]
+            if not isinstance(span, BodyLine):
+                out.append(span)
+                line_no += (span if isinstance(span, str) else span.text).count("\n")
+                i += 1
+                continue
+            body = [span]
+            while (
+                i + 2 < len(text)
+                and text[i + 1] == "\n"
+                and isinstance(nxt := text[i + 2], BodyLine)
+                and nxt.gutter == span.gutter
+            ):
+                body.append(nxt)
+                i += 2
+            printed = self._dedup_body(body, label, line_no)
+            for n, line in enumerate(printed):
+                out += [line] if n == 0 else ["\n", line]
+            line_no += len(printed) - 1
+            i += 1
+        return out
+
+    def _dedup_body(
+        self, body: list[BodyLine], label: str, first_line: int
+    ) -> list[colorize | BodyLine]:
+        lines = [line.text for line in body]
+        printed: list[colorize | BodyLine] = []
+        record: list[str | None] = []
+        pos = 0
+        while pos < len(lines):
+            target, start, length = self._longest_match(lines, pos)
+            ref = (
+                f"┊≡ {target.label} L{target.first_line + start}"
+                + f"-{target.first_line + start + length - 1}"
+            )
+            # Digit-heavy reference lines cost about twice the tokens per
+            # character of the text they replace.
+            run_chars = sum(len(line) + 1 for line in lines[pos : pos + length])
+            if length >= self.MIN_LINES and run_chars > 2 * len(ref):
+                printed.append(colorize(ref, body[pos].gutter.code))
+                record.append(None)
+                pos += length
+            else:
+                printed.append(body[pos])
+                record.append(lines[pos])
+                pos += 1
+        n = len(self.bodies)
+        self.bodies.append(_PrintedBody(label, first_line, record))
+        for offset, line in enumerate(record):
+            if line is not None:
+                self.index[line].append((n, offset))
+        return printed
+
+    def _longest_match(
+        self, lines: list[str], pos: int
+    ) -> tuple[_PrintedBody, int, int]:
+        """The earlier literal run matching most of `lines[pos:]`, most recent first:
+        (body, start, length). Length 0 if none."""
+        best = (_NO_BODY, 0, 0)
+        for n, start in reversed(self.index[lines[pos]][-self.MAX_CANDIDATES :]):
+            target = self.bodies[n].lines
+            length = 0
+            while (
+                pos + length < len(lines)
+                and start + length < len(target)
+                and target[start + length] == lines[pos + length]
+            ):
+                length += 1
+            if length > best[2]:
+                best = (self.bodies[n], start, length)
+        return best
+
+
+_NO_BODY = _PrintedBody("", 0, [])
+
+
 class Args(argparse.Namespace):
     color: bool = False
     no_color: bool = False
@@ -858,6 +984,7 @@ def main() -> None:
     use_color = should_use_color(args)
 
     state = State("", 0, 0)
+    dedup = LineRunDedup()
     session_settings: dict[str, JsonValue] = {}
 
     for line_num, line in enumerate(sys.stdin, 1):
@@ -889,7 +1016,9 @@ def main() -> None:
             state = update_state(content, state)
 
             for output, state in format_item(content, state):
-                output.print(use_color=use_color)
+                output._replace(text=dedup(output.text, str(state))).print(
+                    use_color=use_color
+                )
         except Exception:
             _ = sys.stderr.flush()
             print(

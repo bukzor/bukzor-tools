@@ -42,6 +42,10 @@ a subtraction the owner may or may not want; none is a defect.
 - [ ] Is `entry_count` worth its cost? It walks a whole batch with `rglob`
       just to print `(N entries)`, against a quarantine last measured at
       3.8G. A feature question, not a simplification.
+- [ ] `roots_test.py::it_is_true_outside_any_work_tree` fails whenever
+      `$TMPDIR` sits inside a git work tree (here: under the `~` dotfiles
+      repo), which fails every local pre-commit run. Likely fix: set
+      `GIT_CEILING_DIRECTORIES` to `tmp_path` in the test. (2026-12-13)
 
 ## claude-code-archeology
 
@@ -94,6 +98,11 @@ a subtraction the owner may or may not want; none is a defect.
         never sent to the model)
   - [ ] A queued input's delivery points back to its `▸ Queued` arrival
 - [ ] `git-localhost-store-install`: skip `git config --global init.templateDir` when it already resolves to its template. Today it always writes an absolute path, which rewrites the shared dotfiles `.gitconfig`'s `~/...` value (found 2026-11-18, dotfiles reunify unit 005, Open Question 3; worked around with `GIT_CONFIG_GLOBAL=` a scratch file).
+- [ ] JSON narrowing comes in two flavors: `session.py`'s tolerant
+      `as_str`/`as_record`/`as_list` (value or None) and `display.py`'s
+      asserting `req_record`/`req_list`/`req_str`/`req_number`. Move the
+      `req_*` beside the `as_*` in `session.py`? (raised by the
+      `jsonl-display-types` session, 2026-12-13)
 
 ## upstream-replies
 

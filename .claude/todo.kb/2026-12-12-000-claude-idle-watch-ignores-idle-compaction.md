@@ -1,6 +1,6 @@
 ---
 managed-by: Skill(llm-subtask)
-status: not-started
+status: done
 ---
 
 # claude-idle-watch ignores idle compaction
@@ -61,3 +61,40 @@ and report what you found instead of guessing.
   you changed (commit hash) and anything doubtful. Reply with this file's path.
 
 ## Record
+
+2026-12-12, the sub-agent.
+
+**Found.** The registry (`~/.claude/sessions/<pid>.json`) keeps nothing of a
+compaction, but the transcript does: `statusUpdatedAt` after an idle
+compaction equals the stamp of the transcript's `system/compact_boundary`
+record to about 0.1 s (design-scorer 1797124750.535 against .000 in the
+record; simple-f11n .197 against .086). After real work it equals the last
+`system/turn_duration` to about 15 ms (measure-explainer .093 against .081).
+So the last real work (assistant or user record that is not the
+`isCompactSummary`, or a `turn_duration`) ends well before `statusUpdatedAt`
+exactly when something other than work moved it. `away_summary` records come
+during the wait and do not move `statusUpdatedAt`; they are not work.
+
+**Changed** (commit below). `idle_watch.py`: for an idle session past its
+threshold, read the transcript tail (found by `sessionId` under
+`~/.claude/projects/*/`) for the last work stamp. If `statusUpdatedAt` is more
+than 5 s later, the wait runs from that stamp (`Session.waiting_since`), and
+it is what the key and the reported minutes use. The seen check is now
+`Session.seen_in`: same name and status and time within 1 s, so the old keys
+(seconds with ms, or integer ms) in `seen.json` still match, and a compacted
+wait that was already reported stays reported. No transcript, no change.
+`idle_watch_test.py` is new: fixtures in the shape of today's records.
+
+**Replayed**, on the live registry and transcripts, with `seen.json` minus the
+three keys added at 19:49-19:50 (the two false wakes and measure-explainer's
+true one): `design-scorer` (waiting since 1797121451.613, its 18:24 report
+already seen) and `simple-f11n` (1797121547.436, likewise) are not reported
+again; `measure-explainer` is. That is a replay of the keys, not of the
+clock. `seen.json` was only read.
+
+**Doubtful.** A wait whose compaction came before its first report is now
+reported at 30 minutes after the work, not after the compaction: right, but
+earlier than the old watcher would. A busy-to-idle flip after more than 5 s
+of non-work (a long hook, say) would date the wait earlier than the registry
+does. Only `idle` is adjusted, not `shell` or `waiting`. The running copy
+for the coordinator still has the old code in memory until restarted.

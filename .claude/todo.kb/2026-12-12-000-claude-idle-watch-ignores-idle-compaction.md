@@ -75,7 +75,7 @@ So the last real work (assistant or user record that is not the
 exactly when something other than work moved it. `away_summary` records come
 during the wait and do not move `statusUpdatedAt`; they are not work.
 
-**Changed** (commit below). `idle_watch.py`: for an idle session past its
+**Changed** (commit c4ff724). `idle_watch.py`: for an idle session past its
 threshold, read the transcript tail (found by `sessionId` under
 `~/.claude/projects/*/`) for the last work stamp. If `statusUpdatedAt` is more
 than 5 s later, the wait runs from that stamp (`Session.waiting_since`), and

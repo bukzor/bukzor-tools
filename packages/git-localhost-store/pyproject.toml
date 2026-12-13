@@ -14,7 +14,6 @@ requires-python = ">=3.13"
 # encoder in this venv, and `import claude_code_slug` is what selects it.
 dependencies = [
     "claude-code-slug",
-    "llm-kb",
 ]
 
 [project.scripts]
@@ -32,5 +31,5 @@ build-backend = "hatchling.build"
 packages = ["lib/git_localhost_store"]
 exclude = ["**/*_test.py"]
 
-[tool.uv.sources]
-llm-kb = { path = "../../../bukzor-agent-skills/llm-kb", editable = true }
+# llm-kb (kb tooling for docs/) returns as a dev dependency once it is on PyPI;
+# a sibling-checkout path source breaks `uv sync` anywhere else, CI included.

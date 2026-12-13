@@ -92,6 +92,19 @@ a subtraction the owner may or may not want; none is a defect.
         resolves them back to the full log byte-for-byte. The minimum was 5
         (1,598k, 1,088 references) until a readability spot check: half the
         references covered under 10 lines, each a hop for little saving.
+        > [!DRAFT] 2026-12-13, 0e6648fc, vetoable: line numbers count every
+        > printed line after the header (tool-call field lines included, so
+        > no per-field address); a run is referenced only if its text is
+        > over twice the reference line's length (digit-heavy reference
+        > lines cost about twice the tokens per character); among equally
+        > long matches the most recent print wins.
+  - [ ] `--expand` (or a resolver command) printing a log with every `┊≡`
+        resolved, from `display_test.expand`: following a reference by hand
+        means counting up to L238 from a header.
+  - [ ] `┊≡` is unforgeable only inside gutters: `format_note` prints
+        multi-line text (e.g. `system/informational` content) with its later
+        lines bare at column 0, where text can mimic a reference or a
+        header. Gutter those continuation lines.
   - [ ] A body that mostly repeats one earlier print of the same thing (a
         file re-read or re-`cat` after edits) prints as a diff from that one
         print, not as back-references. Literal-only references turn a file

@@ -75,6 +75,24 @@ a subtraction the owner may or may not want; none is a defect.
   - [ ] Flag an unanswered tip (the last genuine user prompt has no reply),
         filtering task notifications and peer messages. Two of the 26 dead
         sessions held one; neither showed in the label column.
+- [ ] `claude-jsonl-display` as an exact record, compact without loss
+      (owner's frame, 2026-12-13 session `jsonl-display-types`: the log's
+      utility is a frozen, repeatable record of what happened; nothing the
+      agent saw may be truncated or summarized away):
+  - [ ] Line-run back-references: a run of >=5 lines identical to a run
+        printed earlier becomes one gutter line, e.g.
+        `┊≡ 38 lines = [412.3] L12-49`, pointing only at literal lines (no
+        second hop). Measured on one 1.6M-token log: about 89k tokens saved at
+        5 lines (before restoring full attachment text), about 500k after.
+        Prototype: `~/trash/measure-line-run-dedup.py`
+  - [ ] Compaction summaries in their own box style, not USER, with the
+        boundary's metadata in its header; shown in full (their omissions
+        and errors shape everything after)
+  - [ ] Hook events identical to the first of their `hookName` (ignoring
+        duration and ids) elided; the first says so
+  - [ ] File-history snapshots as a diff from the previous one (client-only:
+        never sent to the model)
+  - [ ] A queued input's delivery points back to its `▸ Queued` arrival
 - [ ] `git-localhost-store-install`: skip `git config --global init.templateDir` when it already resolves to its template. Today it always writes an absolute path, which rewrites the shared dotfiles `.gitconfig`'s `~/...` value (found 2026-11-18, dotfiles reunify unit 005, Open Question 3; worked around with `GIT_CONFIG_GLOBAL=` a scratch file).
 
 ## upstream-replies

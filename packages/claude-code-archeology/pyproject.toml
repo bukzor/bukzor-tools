@@ -16,6 +16,7 @@ claude-jsonl-truncate = "claude_code_archeology.truncate:main"
 claude-agent-unstop = "claude_code_archeology.unstop:main"
 claude-idle-watch = "claude_code_archeology.idle_watch:main"
 claude-jsonl-records = "claude_code_archeology.records:main"
+claude-jsonl-display = "claude_code_archeology.display:main"
 
 [project.urls]
 Repository = "https://github.com/bukzor/bukzor-tools"

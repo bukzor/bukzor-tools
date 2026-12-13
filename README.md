@@ -14,7 +14,7 @@ dotfiles.
 | package                                                     | command                                                                      | what it does                                                  |
 | ----------------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | [bukzor-tmpwatch](packages/bukzor-tmpwatch)                 | `bukzor-tmpwatch`, `-install`                                                | GC scratch dirs in two phases: quarantine, then purge          |
-| [claude-code-archeology](packages/claude-code-archeology)   | `claude-search`, `claude-inventory`, `claude-branch-list`, `-branch-extract` | find, resume and recover past Claude Code sessions            |
+| [claude-code-archeology](packages/claude-code-archeology)   | `claude-search`, `claude-inventory`, `claude-branch-list`, `-branch-extract`, `claude-jsonl-display` | find, resume and recover past Claude Code sessions            |
 | [claude-code-slug](packages/claude-code-slug)               | `claude-slug`, `claude-path`                                                 | Claude Code's `projects/<slug>/` path encoding                |
 | [git-localhost-store](packages/git-localhost-store)         | `git-localhost-store`, `-install`                                            | keep every `.git` in a central store, so `rm -rf` can't lose commits |
 | [google-issuetracker](packages/google-issuetracker)         | `google-issuetracker`                                                        | search Google's public issue trackers (Buganizer) anonymously |

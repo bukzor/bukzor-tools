@@ -1,6 +1,7 @@
 """The rendered log is a record: what it shows must be exactly what was sent."""
 
 import re
+from datetime import timedelta, timezone
 from typing import cast
 
 import yaml
@@ -9,6 +10,7 @@ from yaml.constructor import BaseConstructor
 from .display import (
     Color,
     LineRunDedup,
+    MinuteStamps,
     State,
     Text,
     format_attachment,
@@ -269,6 +271,31 @@ def render_log(texts: list[tuple[str, Text]], dedup: LineRunDedup | None) -> str
         render(dedup(text, label) if dedup else text, use_color=False)
         for label, text in texts
     )
+
+
+class DescribeMinuteStamps:
+    def it_stamps_the_first_record_of_each_minute_in_local_time(self):
+        stamp = MinuteStamps(timezone(timedelta(hours=-8)))
+        assert [
+            stamp(t)
+            for t in [
+                "2026-12-15T07:59:30.123Z",
+                "2026-12-15T07:59:59.999Z",
+                "2026-12-15T08:00:00.000Z",
+                None,
+                "2026-12-15T08:00:01.000Z",
+                "2026-12-16T08:00:00.000Z",
+                "2026-12-16T08:01:00.000Z",
+            ]
+        ] == [
+            "@ 2026-12-14T23:59:30-08:00",
+            None,
+            "@ 2026-12-15T00:00:00-08:00",
+            None,
+            None,
+            "@ 2026-12-16T00:00:00-08:00",
+            "@ 00:01:00",
+        ]
 
 
 class DescribeLineRunDedup:

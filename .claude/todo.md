@@ -138,12 +138,16 @@ a subtraction the owner may or may not want; none is a defect.
   - [ ] `prompt_snapshot` prints each tool's description twice
         (`description` == `schema.description`): 26k chars, 12% of a small
         log. A YAML anchor/alias keeps it exact.
-  - [ ] Timestamps (none anywhere today). Proposed: on the first header of
-        each new minute, any record kind. In 200 transcripts that is 4,097
-        stamps (~0.1% of tokens), versus 1,344 for USER headers only and
-        58,021 for every record.
+  - [x] Timestamps (2026-12-15): `MinuteStamps` puts a line before the first
+        shown record of each new minute, any record kind. In 200 transcripts
+        that is 4,097 stamps (~0.1% of tokens), versus 1,344 for USER headers
+        only and 58,021 for every record.
         > [!@bukzor] 2026-12-15: ISO format(s); the full date on the first
-        > stamp and when the day changes, the time alone otherwise.
+        > stamp and when the day changes, the time alone otherwise. "local
+        > time each new minute would be nice."
+        > [!DRAFT] 2026-12-15, 665fd2c4, vetoable: a line of its own,
+        > `@ 2026-12-15T10:43:10-06:00` then `@ 10:44:20`, rather than inside
+        > each formatter's header; seconds kept, fractions dropped.
   - [ ] Smaller, measured 2026-12-15: the session-start attachments (~1,000
         lines between `[1] USER` and the first reply) folded under one header;
         `▸ Snapshot` lines lack a `[N]` label; silent records leave label gaps

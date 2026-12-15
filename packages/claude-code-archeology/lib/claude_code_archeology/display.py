@@ -19,6 +19,7 @@ import sys
 from collections import defaultdict
 from collections.abc import Callable, Generator, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime, tzinfo
 from typing import NamedTuple, TextIO, TypeGuard, TypeIs, final, override
 
 from .session import JsonValue, Record, loads
@@ -902,6 +903,30 @@ class _PrintedBody:
 
 
 @final
+class MinuteStamps:
+    """The time of the first record in each new minute, in local time unless
+    given `tz`: in full (ISO 8601) at first and when the day changes, else the
+    time of day alone. A record without a timestamp gets none."""
+
+    def __init__(self, tz: tzinfo | None = None) -> None:
+        self.tz = tz
+        self.last: datetime | None = None
+
+    def __call__(self, timestamp: JsonValue) -> str | None:
+        if not isinstance(timestamp, str):
+            return None
+        t = datetime.fromisoformat(timestamp).astimezone(self.tz)
+        t = t.replace(microsecond=0)
+        last, self.last = self.last, t
+        if last is None or t.date() != last.date():
+            return f"@ {t.isoformat()}"
+        elif t.replace(second=0) != last.replace(second=0):
+            return f"@ {t.time().isoformat()}"
+        else:
+            return None
+
+
+@final
 class LineRunDedup:
     """Print a run of body lines already printed verbatim as a reference to them.
 
@@ -1056,6 +1081,7 @@ def main() -> None:
     state = State("", 0, 0)
     calls: dict[str, str] = {}
     dedup = LineRunDedup()
+    stamps = MinuteStamps()
     session_settings: dict[str, JsonValue] = {}
 
     for line_num, line in enumerate(sys.stdin, 1):
@@ -1086,7 +1112,10 @@ def main() -> None:
         try:
             state = update_state(content, state)
 
-            for output, state in format_item(content, state, calls):
+            for n, (output, state) in enumerate(format_item(content, state, calls)):
+                # Stamped only when shown, so a silent record keeps no minute.
+                if n == 0 and (stamp := stamps(content.get("timestamp"))):
+                    Output([colorize(stamp, Color.CYAN)]).print(use_color=use_color)
                 output._replace(text=dedup(output.text, str(state))).print(
                     use_color=use_color
                 )

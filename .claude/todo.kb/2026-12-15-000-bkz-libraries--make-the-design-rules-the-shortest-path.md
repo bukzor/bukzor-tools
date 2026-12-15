@@ -1,0 +1,79 @@
+---
+managed-by: Skill(llm-subtask)
+status: not-started
+---
+
+# bkz libraries: make the design rules the shortest path
+
+**Priority:** medium -- every new command pays for the gap
+**Complexity:** a constellation of small dists, each born at its second instance
+**Context:** session c2c75d77 (bukzor-tea measure2), 2026-12-15
+
+## Problem Statement
+
+The command and library rules in `~/.claude/design-rules.kb/` (root,
+`cli.kb/`, `python.kb/`) are easiest to follow when compliant code is the
+shortest code an agent could write. Where plain code complies, no library
+is wanted; where a mechanism repeats across programs, one is.
+
+> [!@bukzor] 2026-12-15, c2c75d77: "What's a constellation of libraries (or,
+> perhaps we need just one) that would make following these policies the
+> easiest way to implement things, for agents (or humans, alike)?"
+
+## Current Situation
+
+Copies of each mechanism, diverged: `~/lib/pythonpath/bukzor/xtrace.py` and
+`bukzor/sh/` (run traced, query silent); tacos-gha `lib/sh`, `lib/user_error.py`
+(`UserError(SystemExit)`); chatfs `lib/chatfs/user_error.py`
+(`UserError(Exception)`, `@reports_user_errors`) and `entry_points_test.py`.
+Evidence, cited by file and line: `2026-12-15-000-bkz-libraries--make-the-design-rules-the-shortest-path.kb/prior-art.md`.
+
+## Proposed Solution
+
+PEP 420 namespace packages under `bkz.` ("bkz." means nothing; it avoids
+collisions), one concept per distribution, each in `packages/` here. Names
+are chosen for the call site.
+
+> [!DRAFT] agent-authored 2026-12-15, c2c75d77, vetoable: the cut below.
+
+| layer | dist | call site | serves |
+|---|---|---|---|
+| 0 | `bkz.sh` | `sh.run(...)`, `sh.query(...)`, `sh.json(...)`, `sh.lines(...)` | trace-effects-not-queries, effects-are-commands |
+| 0 | `bkz.errors` | `from bkz.errors import UserError`; `raise UserError("no such repo", status=3)` | cli.kb/a-foreseen-failure-is-a-user-error, python.kb/user-error-subclasses-exception |
+| 1 | `bkz.plan` | a plan of argv lines; print by default, `--write` runs the same lines | preview-by-default, cli.kb/a-plan-* |
+| 1 | `bkz.cli` | `main = bkz.cli.of(this_script_name)` | cli.kb/a-function-and-its-main, python.kb/usage-is-the-module-docstring |
+| test | `bkz.entry_points` | `declared()`, `mains()` | cli.kb/tests-run-functions-and-commands |
+| test | `bkz.fake_bin` | pytest fixture `fake_bin` | no-mocks-of-your-own-code |
+
+Reserved until a second instance: `bkz.stage` (a JSON-lines pipeline stage),
+`bkz.box` (launch limits), `bkz.aliases` (symlink identities), `bkz.super`
+(find the real binary behind a same-named wrapper).
+
+Not libraries: emitting JSON lines is a plain loop
+(`cli.kb/emitting-json-lines-is-plain-code.md`). The easy path is also
+installed: a ruff `banned-api` (TID251) entry steering `subprocess.run` to
+`bkz.sh.run`, a must-read trigger, a project template wiring both.
+
+## Implementation Steps
+
+- [ ] `bkz.errors`: settle `UserError`'s base from the two instances; port chatfs's decorator into `bkz.cli`
+- [ ] `bkz.sh`: reconcile `~/lib/pythonpath/bukzor/sh` with tacos-gha `lib/sh`; one `run`/`query`
+- [ ] `bkz.cli.of`: after MAIN_PARSE below
+- [ ] `bkz.entry_points`, `bkz.fake_bin`: lift from chatfs and bukzor-sandbox tests
+- [ ] `bkz.plan`: after a second plan-printing command exists besides bukzor-sandbox's
+- [ ] TID251 config + template
+
+## Open Questions
+
+- MAIN_PARSE: is the argv grammar the plain function's signature, or the docstring's usage block?
+- MAIN_FACTORY_PRIOR: the owner recalls a "standard main" factory; where is it?
+- BASH_GAP: what serves a bash command the way `bkz.cli` serves Python?
+
+## Success Criteria
+
+- [ ] A new Python command that follows the cli.kb rules is shorter than one that doesn't
+- [ ] Each mechanism has one implementation; the copies above import it
+
+## Notes
+
+Design reasons: `~/.claude/docs/dev/claims.kb/design.md`.

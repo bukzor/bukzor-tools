@@ -633,22 +633,23 @@ def render_tree(value: JsonValue, sent: Sequence[str] = ()) -> list[str]:
         return [_yaml_scalar(value)]
 
 
-def format_attachment_tree(att: Content, state: State, sent: str | None) -> Text:
+def format_attachment_tree(
+    att: Content, state: State, sent: str | None, label: str
+) -> Text:
     """Every field of the attachment: a one-line note when it fits, else a box.
     Then the text `sent` to the model, if known; in a box, after a `---` line,
     which no field line can be. A field repeating whole lines of `sent` points
     at them instead (see `render_tree`)."""
-    att_type = req_str(att["type"])
     fields = {k: v for k, v in att.items() if k != "type"}
     lines = (
         render_tree(fields, () if sent is None else sent.split("\n")) if fields else []
     )
-    one_line = f"{att_type}: {', '.join(lines)}" if lines else att_type
+    one_line = f"{label}: {', '.join(lines)}" if lines else label
     if len(one_line) <= 120 and not any(line.startswith(" ") for line in lines):
         parts = format_note(state, one_line)
         body = [] if sent is None else sent.split("\n")
     else:
-        parts = format_boxed_message(att_type, "\n".join(lines), state, Color.CYAN)
+        parts = format_boxed_message(label, "\n".join(lines), state, Color.CYAN)
         body = [] if sent is None else ["---", *sent.split("\n")]
     for line in body:
         parts += ["\n", BodyLine(colorize("│ ", Color.CYAN), line)]
@@ -673,7 +674,7 @@ _ATTACHMENT_FORMATTERS: dict[str, Callable[[Content, State], Text]] = {
 }
 
 # Shown in full by `format_attachment_tree`. An explicit list, so a type
-# Claude Code adds later still surfaces as UNKNOWN.
+# Claude Code adds later is labeled `other`, for review.
 _TREE_ATTACHMENT_TYPES = frozenset(
     {
         "agent_listing_delta",
@@ -733,10 +734,9 @@ def format_attachment(content: Content, state: State) -> Text | None:
         return None
     elif (fn := _ATTACHMENT_FORMATTERS.get(att_type)) is not None:
         return fn(att, state)
-    elif att_type in _TREE_ATTACHMENT_TYPES:
-        return format_attachment_tree(att, state, sent_text(content))
     else:
-        return format_unknown(f"attachment/{att_type}", content, state)
+        label = att_type if att_type in _TREE_ATTACHMENT_TYPES else f"other {att_type}"
+        return format_attachment_tree(att, state, sent_text(content), label)
 
 
 def format_system_record(content: Content, state: State) -> Text:

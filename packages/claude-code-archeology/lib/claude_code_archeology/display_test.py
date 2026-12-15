@@ -158,11 +158,9 @@ def attachment(att: dict[str, JsonValue], sent: str) -> list[str]:
 
 
 class DescribeFormatAttachment:
-    def it_flags_an_unlisted_type_as_unknown(self):
-        record = {"type": "attachment", "attachment": {"type": "brand_new"}}
-        text = format_attachment(record, State("user", 1, 0))
-        assert text is not None
-        assert "UNKNOWN (attachment/brand_new)" in render(text, use_color=False)
+    def it_shows_an_unlisted_type_as_other(self):
+        lines = attachment({"type": "brand_new", "k": "v"}, "<r>")
+        assert lines == ["▸ [1.5] other brand_new: k: v", "│ <r>"]
 
     def it_prints_what_was_sent_below_its_fields(self):
         assert attachment(

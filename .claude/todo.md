@@ -120,19 +120,33 @@ a subtraction the owner may or may not want; none is a defect.
         (`edited_text_file`, `queued_command`, `file`, `nested_memory`): they
         print their own field (`snippet`, `prompt`, ...) as the body, not what
         was sent. `file` and `queued_command` can carry 2 `rendered` items.
-  - [ ] UNKNOWN attachments in the tree layout (fields, then `rendered` as the
-        body) under an UNKNOWN label, dropping the record envelope (uuid,
-        parentUuid, version, cwd...) the JSON dump shows today. Proposed
-        2026-12-15 instead of guessing which fields are "probably the body":
-        `rendered` already says. Covers `at_mention_reference` and
-        `critical_system_reminder`, unregistered (1 record each).
+        Measured 2026-12-15 (200 transcripts): deleting the four formatters
+        would send them down the tree path. The big field is whole lines of
+        the sent text in every `nested_memory`, `queued_command` and non-empty
+        `edited_text_file` record (so `!sent` points at it). It never is for
+        `file`, whose sent text is line-numbered, so its content would print
+        twice (~530k chars, ~0.75% of the corpus).
+  - [x] Other attachments (2026-12-15): an unregistered type takes the tree
+        layout, labeled `other <type>`, without the record envelope.
+        > [!@bukzor] 2026-12-15: call it "other attachments": `attachment/`
+        > means it's not entirely unknown.
+        > [!DRAFT] 2026-12-15, 665fd2c4, vetoable: the label text `other
+        > <type>`; the registered list kept, to flag new types for review.
+        > In transcripts since 2026-09: `read_truncation_notice` (30),
+        > `total_tokens_reminder` (14), `thinking_stripped` (9),
+        > `fork_briefing`, `at_mention_reference`, `critical_system_reminder`.
   - [ ] `prompt_snapshot` prints each tool's description twice
         (`description` == `schema.description`): 26k chars, 12% of a small
         log. A YAML anchor/alias keeps it exact.
-  - [ ] Smaller, measured 2026-12-15: a timestamp on USER headers (none
-        anywhere today); the session-start attachments (~1,000 lines between
-        `[1] USER` and the first reply) folded under one header; `▸ Snapshot`
-        lines lack a `[N]` label; silent records leave label gaps
+  - [ ] Timestamps (none anywhere today). Proposed: on the first header of
+        each new minute, any record kind. In 200 transcripts that is 4,097
+        stamps (~0.1% of tokens), versus 1,344 for USER headers only and
+        58,021 for every record.
+        > [!@bukzor] 2026-12-15: ISO format(s); the full date on the first
+        > stamp and when the day changes, the time alone otherwise.
+  - [ ] Smaller, measured 2026-12-15: the session-start attachments (~1,000
+        lines between `[1] USER` and the first reply) folded under one header;
+        `▸ Snapshot` lines lack a `[N]` label; silent records leave label gaps
         (8.10 → 8.14) that read as elisions.
   - [ ] Markdown output (owner's proposal, 2026-12-15; discussed with
         examples, not ruled): `> [!USER]` callouts for user messages (terse,

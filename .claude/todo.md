@@ -98,6 +98,52 @@ a subtraction the owner may or may not want; none is a defect.
         > over twice the reference line's length (digit-heavy reference
         > lines cost about twice the tokens per character); among equally
         > long matches the most recent print wins.
+  - [x] Exactness pass (2026-12-15, session 665fd2c4): tree attachments print
+        their fields, then the record's `rendered` text (what the model read)
+        as the body; a field repeating whole lines of it prints as
+        `content: !sent L4-57` / `addedLines: !sent-lines L5-22`. Tool inputs
+        go through `render_tree` (string "true" vs boolean true; one-line
+        values on the key line). Results name their call by `tool_use_id`:
+        `Tool Result ✓ ← [2.1]`. Owner approved each; three logs net
+        -1.5%/+1.0%/+1.4% chars.
+        > [!DRAFT] 2026-12-15, 665fd2c4, vetoable: YAML tags rather than the
+        > owner's sketched `⊂ L4-34` (owner asked for valid YAML, distinct
+        > meta-text; a tag is both, and resolvable on read-back); `L` numbers
+        > count from 1 within the sent text; tags only for multi-line strings
+        > and lists of 2+ one-line strings; a `---` line splits fields from
+        > sent text in a box, while a note keeps fields on its header line;
+        > a result whose call this log never showed names the raw
+        > `tool_use_id`; `bash_output_audience_note` registered alongside the
+        > approved `batching_reminder_sent`, since only a registered type
+        > shows its sent text.
+  - [ ] `rendered` is still ignored by the dedicated formatters
+        (`edited_text_file`, `queued_command`, `file`, `nested_memory`): they
+        print their own field (`snippet`, `prompt`, ...) as the body, not what
+        was sent. `file` and `queued_command` can carry 2 `rendered` items.
+  - [ ] UNKNOWN attachments in the tree layout (fields, then `rendered` as the
+        body) under an UNKNOWN label, dropping the record envelope (uuid,
+        parentUuid, version, cwd...) the JSON dump shows today. Proposed
+        2026-12-15 instead of guessing which fields are "probably the body":
+        `rendered` already says. Covers `at_mention_reference` and
+        `critical_system_reminder`, unregistered (1 record each).
+  - [ ] `prompt_snapshot` prints each tool's description twice
+        (`description` == `schema.description`): 26k chars, 12% of a small
+        log. A YAML anchor/alias keeps it exact.
+  - [ ] Smaller, measured 2026-12-15: a timestamp on USER headers (none
+        anywhere today); the session-start attachments (~1,000 lines between
+        `[1] USER` and the first reply) folded under one header; `▸ Snapshot`
+        lines lack a `[N]` label; silent records leave label gaps
+        (8.10 → 8.14) that read as elisions.
+  - [ ] Markdown output (owner's proposal, 2026-12-15; discussed with
+        examples, not ruled): `> [!USER]` callouts for user messages (terse,
+        so the per-line `> ` costs little), agent prose unquoted, fences for
+        the rest. Fences replace per-line gutters: 8,178 gutter lines → ~900
+        fence lines in a 492k-char log, ~6% of tokens. Needs: fences longer
+        than any backtick run inside; reserved line shapes (`### [N`,
+        `> [!USER]`, `- [N`, `≡ [`) with agent prose fenced when it contains
+        one; one-line notes as list items (plain lines merge into one
+        paragraph); back-references close and reopen the fence. GitHub shows
+        an unknown callout type literally.
   - [ ] `--expand` (or a resolver command) printing a log with every `┊≡`
         resolved, from `display_test.expand`: following a reference by hand
         means counting up to L238 from a header.

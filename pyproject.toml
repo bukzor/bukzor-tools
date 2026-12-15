@@ -72,6 +72,8 @@ dev = [
 addopts = "--doctest-modules"
 python_classes = ["Describe*", "When*", "Test*"]
 python_functions = ["it_*", "test_*"]
+# pytest's defaults, plus trash/: scratch scripts there are not modules to import.
+norecursedirs = ["*.egg", ".*", "_darcs", "build", "CVS", "dist", "node_modules", "venv", "{arch}", "trash"]
 
 [tool.pyright]
 typeCheckingMode = "all"

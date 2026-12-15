@@ -17,7 +17,7 @@ import re
 import signal
 import sys
 from collections import defaultdict
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import NamedTuple, TextIO, TypeGuard, TypeIs, final, override
 
@@ -286,8 +286,11 @@ def format_system(content: Content) -> Text:
     ]
 
 
-def format_user_message(content: Content, state: State) -> Text:
-    """Format a single user message content block"""
+def format_user_message(
+    content: Content, state: State, calls: Mapping[str, str]
+) -> Text:
+    """Format a single user message content block. A tool result names its
+    call's label from `calls`, or the call's raw id if this log never showed it."""
     content_type = content["type"]
 
     if content_type == "text":
@@ -310,31 +313,37 @@ def format_user_message(content: Content, state: State) -> Text:
             result_text = "\n".join(text_parts)
         else:
             result_text = req_str(result_content)
+        tool_use_id = req_str(content["tool_use_id"])
+        call = calls.get(tool_use_id, tool_use_id)
         if is_error:
             return format_boxed_message(
-                "Tool Result ❌ ERROR", result_text, state, Color.RED
+                f"Tool Result ❌ ERROR ← {call}", result_text, state, Color.RED
             )
         else:
             return format_boxed_message(
-                "Tool Result ✓", result_text, state, Color.GREEN
+                f"Tool Result ✓ ← {call}", result_text, state, Color.GREEN
             )
     else:
         return format_unknown("user_content", content, state)
 
 
 def format_tool_use(content: Content, state: State) -> Text:
-    """Format a tool use block"""
+    """A tool call whose input, with the `║ ` gutter stripped, is YAML that
+    reads back exactly. Multi-line text sits verbatim behind a deeper gutter,
+    so `LineRunDedup` matches it against the same text printed elsewhere."""
     tool_name = content["name"]
     tool_input = req_record(content["input"])
 
     parts: Text = [colorize(f"╔═ {state} Tool Call: {tool_name}", Color.Bright.MAGENTA)]
     for key, value in tool_input.items():
-        parts += ["\n", colorize(f"║ {key}: |", Color.MAGENTA)]
-        if isinstance(value, str):
-            value_str = value
+        lines = render_tree(value)
+        if isinstance(value, (dict, list)) and value:
+            head, body = "", lines
         else:
-            value_str = json.dumps(value, indent=2)
-        for line in value_str.split("\n"):
+            # A literal block's lines carry its two-space indent; the gutter has it.
+            head, body = f" {lines[0]}", [line.removeprefix("  ") for line in lines[1:]]
+        parts += ["\n", colorize(f"║ {_yaml_scalar(key)}:{head}", Color.MAGENTA)]
+        for line in body:
             parts += ["\n", BodyLine(colorize("║   ", Color.MAGENTA), line)]
 
     return parts
@@ -570,15 +579,44 @@ def _yaml_block(text: str) -> list[str] | None:
     return [f"|{chomp}"] + ["  " + line for line in lines]
 
 
-def render_tree(value: JsonValue) -> list[str]:
+def _sent_ref(value: JsonValue, sent: Sequence[str]) -> str | None:
+    """A tag naming the whole lines of `sent` that `value` repeats, if it does:
+    `!sent L4-34` for multi-line text, `!sent-lines L4-34` for a list of 2+
+    one-line strings. Lines count from 1."""
+    if isinstance(value, str) and "\n" in value:
+        tag, needle = "!sent", value.split("\n")
+    elif (
+        isinstance(value, list)
+        and len(value) >= 2
+        and all(isinstance(item, str) and "\n" not in item for item in value)
+    ):
+        tag, needle = "!sent-lines", value
+    else:
+        return None
+    n = len(needle)
+    first = next(
+        (i for i in range(len(sent) - n + 1) if list(sent[i : i + n]) == needle), None
+    )
+    return None if first is None else f"{tag} L{first + 1}-{first + n}"
+
+
+def render_tree(value: JsonValue, sent: Sequence[str] = ()) -> list[str]:
     """`value` as YAML lines that `yaml.safe_load` reads back exactly.
     Multi-line strings print as literal blocks, so their text stays readable
-    and greppable."""
-    if isinstance(value, dict) and value:
+    and greppable. A value repeating whole lines of `sent` prints as a tag
+    naming them (see `_sent_ref`); no plain string starts with `!`, so a tag
+    is always meta-text."""
+    if (ref := _sent_ref(value, sent)) is not None:
+        return [ref]
+    elif isinstance(value, dict) and value:
         lines: list[str] = []
         for key, item in value.items():
-            sub = render_tree(item)
-            if isinstance(item, (dict, list)) and item:
+            sub = render_tree(item, sent)
+            if (
+                isinstance(item, (dict, list))
+                and item
+                and _sent_ref(item, sent) is None
+            ):
                 lines += [f"{_yaml_scalar(key)}:"] + ["  " + line for line in sub]
             else:
                 lines += [f"{_yaml_scalar(key)}: {sub[0]}"] + sub[1:]
@@ -586,7 +624,7 @@ def render_tree(value: JsonValue) -> list[str]:
     elif isinstance(value, list) and value:
         lines = []
         for item in value:
-            sub = render_tree(item)
+            sub = render_tree(item, sent)
             lines += ["- " + sub[0]] + ["  " + line for line in sub[1:]]
         return lines
     elif isinstance(value, str) and "\n" in value and (block := _yaml_block(value)):
@@ -595,16 +633,35 @@ def render_tree(value: JsonValue) -> list[str]:
         return [_yaml_scalar(value)]
 
 
-def format_attachment_tree(att: Content, state: State) -> Text:
-    """Every field of the attachment: a one-line note when it fits, else a box."""
+def format_attachment_tree(att: Content, state: State, sent: str | None) -> Text:
+    """Every field of the attachment: a one-line note when it fits, else a box.
+    Then the text `sent` to the model, if known; in a box, after a `---` line,
+    which no field line can be. A field repeating whole lines of `sent` points
+    at them instead (see `render_tree`)."""
     att_type = req_str(att["type"])
     fields = {k: v for k, v in att.items() if k != "type"}
-    lines = render_tree(fields) if fields else []
+    lines = (
+        render_tree(fields, () if sent is None else sent.split("\n")) if fields else []
+    )
     one_line = f"{att_type}: {', '.join(lines)}" if lines else att_type
     if len(one_line) <= 120 and not any(line.startswith(" ") for line in lines):
-        return format_note(state, one_line)
+        parts = format_note(state, one_line)
+        body = [] if sent is None else sent.split("\n")
     else:
-        return format_boxed_message(att_type, "\n".join(lines), state, Color.CYAN)
+        parts = format_boxed_message(att_type, "\n".join(lines), state, Color.CYAN)
+        body = [] if sent is None else ["---", *sent.split("\n")]
+    for line in body:
+        parts += ["\n", BodyLine(colorize("│ ", Color.CYAN), line)]
+    return parts
+
+
+def sent_text(record: Content) -> str | None:
+    """The text Claude Code put in the prompt for this record, when it says."""
+    if "rendered" not in record:
+        return None
+    items = req_list(record["rendered"])
+    assert len(items) == 1, items
+    return req_str(req_record(items[0])["content"])
 
 
 _ATTACHMENT_FORMATTERS: dict[str, Callable[[Content, State], Text]] = {
@@ -624,6 +681,8 @@ _TREE_ATTACHMENT_TYPES = frozenset(
         "auto_mode",
         "auto_mode_exit",
         "auto_mode_rules",
+        "bash_output_audience_note",
+        "batching_reminder_sent",
         "budget_usd",
         "command_permissions",
         "compact_file_reference",
@@ -675,7 +734,7 @@ def format_attachment(content: Content, state: State) -> Text | None:
     elif (fn := _ATTACHMENT_FORMATTERS.get(att_type)) is not None:
         return fn(att, state)
     elif att_type in _TREE_ATTACHMENT_TYPES:
-        return format_attachment_tree(att, state)
+        return format_attachment_tree(att, state, sent_text(content))
     else:
         return format_unknown(f"attachment/{att_type}", content, state)
 
@@ -757,11 +816,14 @@ def format_queue_operation(content: Content, state: State) -> Text | None:
 
 
 def format_turn(
-    formatter: Formatter, content: Content, state: State
+    formatter: Formatter, content: Content, state: State, calls: dict[str, str]
 ) -> Generator[tuple[Output, State]]:
-    """Format a user or assistant turn (may contain multiple content blocks)"""
+    """Format a user or assistant turn (may contain multiple content blocks),
+    recording each tool call's section label in `calls` by its id."""
     contents = as_content_list(req_record(content["message"])["content"])
     for content in contents:
+        if content["type"] == "tool_use":
+            calls[req_str(content["id"])] = str(state)
         try:
             yield Output(formatter(content, state)), state
         except:
@@ -769,8 +831,11 @@ def format_turn(
         state = State(state.role, state.msg_num, state.sub_num + 1)
 
 
-def format_item(content: Content, state: State) -> Generator[tuple[Output, State]]:
-    """Format a single transcript content, yielding (Output, state) tuples"""
+def format_item(
+    content: Content, state: State, calls: dict[str, str]
+) -> Generator[tuple[Output, State]]:
+    """Format a single transcript content, yielding (Output, state) tuples.
+    `calls` maps each tool call's id to its label, for results to point back."""
     item_type = content.get("type")
 
     if item_type == "stream_event":
@@ -780,10 +845,15 @@ def format_item(content: Content, state: State) -> Generator[tuple[Output, State
         yield Output(format_system_record(content, state)), state
 
     elif item_type == "user":
-        yield from format_turn(format_user_message, content, state)
+        yield from format_turn(
+            lambda block, state: format_user_message(block, state, calls),
+            content,
+            state,
+            calls,
+        )
 
     elif item_type == "assistant":
-        yield from format_turn(format_assistant_message, content, state)
+        yield from format_turn(format_assistant_message, content, state, calls)
 
     elif item_type == "result":
         stderr_output, stdout_result = format_result(content)
@@ -984,6 +1054,7 @@ def main() -> None:
     use_color = should_use_color(args)
 
     state = State("", 0, 0)
+    calls: dict[str, str] = {}
     dedup = LineRunDedup()
     session_settings: dict[str, JsonValue] = {}
 
@@ -1015,7 +1086,7 @@ def main() -> None:
         try:
             state = update_state(content, state)
 
-            for output, state in format_item(content, state):
+            for output, state in format_item(content, state, calls):
                 output._replace(text=dedup(output.text, str(state))).print(
                     use_color=use_color
                 )

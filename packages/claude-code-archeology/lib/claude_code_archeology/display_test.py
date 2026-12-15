@@ -1,8 +1,10 @@
 """The rendered log is a record: what it shows must be exactly what was sent."""
 
 import re
+from typing import cast
 
 import yaml
+from yaml.constructor import BaseConstructor
 
 from .display import (
     Color,
@@ -11,6 +13,7 @@ from .display import (
     Text,
     format_attachment,
     format_boxed_message,
+    format_item,
     format_tool_use,
     render,
     render_tree,
@@ -87,6 +90,72 @@ class DescribeRenderTree:
     def it_prints_multiline_text_as_a_literal_block(self):
         assert render_tree({"text": "one\ntwo\n"}) == ["text: |", "  one", "  two"]
 
+    def it_points_at_the_sent_lines_a_field_repeats(self):
+        sent = ["a", "b", "c", "d"]
+        fields: JsonValue = {"text": "b\nc", "lines": ["c", "d"], "other": "x\ny"}
+        lines = render_tree(fields, sent)
+        assert lines == [
+            "text: !sent L2-3",
+            "lines: !sent-lines L3-4",
+            "other: |-",
+            "  x",
+            "  y",
+        ]
+        assert reads_back_with_sent(lines, sent, fields)
+
+    def it_reads_back_exactly_through_sent_tags(self):
+        for value in TRICKY:
+            doc: JsonValue = {"v": value, "items": [value, value]}
+            sent = ["before", *str(value).split("\n"), "after"]
+            assert reads_back_with_sent(render_tree(doc, sent), sent, doc), value
+
+
+def reads_back_with_sent(lines: list[str], sent: list[str], doc: JsonValue) -> bool:
+    """YAML `lines` read back as `doc`, each `!sent` tag resolved to the lines it
+    names."""
+
+    def span(loader: BaseConstructor, node: yaml.Node) -> list[str]:
+        assert isinstance(node, yaml.ScalarNode), node
+        first, last = loader.construct_scalar(node).removeprefix("L").split("-")
+        return sent[int(first) - 1 : int(last)]
+
+    class Loader(yaml.SafeLoader):
+        pass
+
+    Loader.add_constructor("!sent", lambda loader, node: "\n".join(span(loader, node)))
+    Loader.add_constructor("!sent-lines", span)
+    loaded = cast(JsonValue, yaml.load("".join(line + "\n" for line in lines), Loader))
+    return loaded == doc
+
+
+class DescribeFormatToolUse:
+    def it_reads_back_exactly_as_yaml(self):
+        for value in TRICKY:
+            tool_input = {"v": value, "items": [value, value]}
+            text = format_tool_use({"name": "T", "input": tool_input}, State("", 1, 0))
+            body = render(text, use_color=False).split("\n")[1:]
+            doc = "".join(line.removeprefix("║ ") + "\n" for line in body)
+            assert yaml.safe_load(doc) == tool_input, (value, doc)
+
+    def it_prints_a_one_line_value_on_its_key_line(self):
+        call = {"name": "Bash", "input": {"description": "Commit the README"}}
+        text = format_tool_use(call, State("", 2, 0))
+        assert render(text, use_color=False).split("\n") == [
+            "╔═ [2] Tool Call: Bash",
+            "║ description: Commit the README",
+        ]
+
+
+def attachment(att: dict[str, JsonValue], sent: str) -> list[str]:
+    record: dict[str, JsonValue] = {
+        "type": "attachment",
+        "attachment": att,
+        "rendered": [{"content": sent}],
+    }
+    text = format_attachment(record, State("user", 1, 5))
+    assert text is not None
+    return render(text, use_color=False).split("\n")
+
 
 class DescribeFormatAttachment:
     def it_flags_an_unlisted_type_as_unknown(self):
@@ -94,6 +163,59 @@ class DescribeFormatAttachment:
         text = format_attachment(record, State("user", 1, 0))
         assert text is not None
         assert "UNKNOWN (attachment/brand_new)" in render(text, use_color=False)
+
+    def it_prints_what_was_sent_below_its_fields(self):
+        assert attachment(
+            {"type": "date", "date": "2026-12-15"}, "<r>\ntoday\n</r>"
+        ) == [
+            '▸ [1.5] date: date: "2026-12-15"',
+            "│ <r>",
+            "│ today",
+            "│ </r>",
+        ]
+
+    def it_points_fields_at_what_was_sent(self):
+        assert attachment({"type": "model", "text": "a\nb"}, "a\nb") == [
+            "▸ [1.5] model: text: !sent L1-2",
+            "│ a",
+            "│ b",
+        ]
+
+    def it_fences_long_fields_off_from_what_was_sent(self):
+        lines = attachment({"type": "model", "text": "a\nb"}, "sent")
+        assert lines == [
+            "┌─ [1.5] model",
+            "│ text: |-",
+            "│   a",
+            "│   b",
+            "│ ---",
+            "│ sent",
+        ]
+
+
+class DescribeFormatItem:
+    def it_points_a_result_at_its_call(self):
+        calls: dict[str, str] = {}
+
+        def headers(record: dict[str, JsonValue], state: State) -> list[str]:
+            return [
+                render(out.text, use_color=False).split("\n")[0]
+                for out, _ in format_item(record, state, calls)
+            ]
+
+        def message(role: str, *blocks: JsonValue) -> dict[str, JsonValue]:
+            return {"type": role, "message": {"content": list(blocks)}}
+
+        call: JsonValue = {"type": "tool_use", "id": "t1", "name": "T", "input": {}}
+        _ = headers(message("assistant", call), State("assistant", 2, 3))
+        results = [
+            {"type": "tool_result", "tool_use_id": tool_use_id, "content": "ok"}
+            for tool_use_id in ("t1", "t9")
+        ]
+        assert headers(message("user", *results), State("assistant", 2, 4)) == [
+            "┌─ [2.4] Tool Result ✓ ← [2.3]",
+            "┌─ [2.5] Tool Result ✓ ← t9",
+        ]
 
 
 _HEADER = re.compile(r"(╔═|┌─|[⊕⊘⊖▸]) (\[[\d.]+\]) ")

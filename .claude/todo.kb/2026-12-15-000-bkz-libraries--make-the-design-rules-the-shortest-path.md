@@ -66,8 +66,22 @@ installed: a ruff `banned-api` (TID251) entry steering `subprocess.run` to
   > `packages/` is the dist name exactly (`packages/bkz.errors/`). A
   > single-module dist has nowhere to put `py.typed`, so a consumer outside
   > this workspace type-checks it by inference.
-- [ ] `bkz.sh`: reconcile `~/lib/pythonpath/bukzor/sh` with tacos-gha `lib/sh`; one `run`/`query`, with tacos-gha's trace levels (`cli.kb/trace-effects-not-queries.md`)
-- [ ] Projects find the two once they exist
+- [x] `bkz.sh`: tacos-gha `lib/sh` ported; `sh.run` traces at level 1, every read (`query`, `lines`, `json`, `jq`, `returncode`, `success`) at 2, any call takes `level=`. The dotfiles copy is a pre-2024-01-29 snapshot of tacos-gha's (before `cee295c` str-not-bytes and `3ea0712` debug levels), so it had nothing to merge.
+  > [!DRAFT] agent-authored 2026-12-16, bkz-libraries, vetoable: an effect
+  > whose output is needed is a read verb at `level=1`
+  > (`sh.json(cmd, level=1)`), not a second effect verb. Verbosity is a
+  > `ContextVar` (scoped, thread-safe) started from `$DEBUG`. Left behind
+  > until a caller needs them: `cd` (it runs direnv: its own concept),
+  > `line`, `redirect`, `banner`, `comment`, `uniq`, `get_HERE`, the `:`
+  > rewrite, `_wait`'s timeout, and the level-2 "Got JSON" result logging.
+  > Root pytest config gained `consider_namespace_packages`: without it a
+  > test under `bkz/sh/` puts that directory on `sys.path`, where `json.py`
+  > shadows the stdlib.
+  - [ ] The old copies import it: dotfiles `bukzor/sh/` (one user,
+        `bukzor/dotfiles/hg/hooks.py`) and `bukzor/xtrace.py` (no users
+        found) retire; chatfs `lib/chatfs/shell/sh.py` and `user_error.py`
+        move over. tacos-gha is getsentry's and stays.
+- [ ] Projects find the libraries once they exist
   - [ ] `~/.claude/reference.kb/python/style.md`: one line naming them; it is read before any Python is written
   - [ ] ruff `banned-api` (TID251) steering `subprocess.run` to `bkz.sh.run`, and a project template carrying it
   - [ ] bukzor-tea `measure2`: declare the dependency; move `ratchet`'s bare `subprocess.run` calls over (about twenty)

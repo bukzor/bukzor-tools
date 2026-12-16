@@ -70,6 +70,9 @@ dev = [
 
 [tool.pytest.ini_options]
 addopts = "--doctest-modules"
+# bkz/ is a PEP 420 namespace: without this, a test under it imports by bare
+# basename with its own directory on sys.path, where bkz/sh/json.py shadows json
+consider_namespace_packages = true
 python_classes = ["Describe*", "When*", "Test*"]
 python_functions = ["it_*", "test_*"]
 # pytest's defaults, plus trash/: scratch scripts there are not modules to import.

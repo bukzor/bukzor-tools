@@ -162,9 +162,6 @@ a subtraction the owner may or may not want; none is a defect.
         one; one-line notes as list items (plain lines merge into one
         paragraph); back-references close and reopen the fence. GitHub shows
         an unknown callout type literally.
-  - [ ] `--expand` (or a resolver command) printing a log with every `┊≡`
-        resolved, from `display_test.expand`: following a reference by hand
-        means counting up to L238 from a header.
   - [ ] `┊≡` is unforgeable only inside gutters: `format_note` prints
         multi-line text (e.g. `system/informational` content) with its later
         lines bare at column 0, where text can mimic a reference or a
@@ -192,6 +189,12 @@ a subtraction the owner may or may not want; none is a defect.
       asserting `req_record`/`req_list`/`req_str`/`req_number`. Move the
       `req_*` beside the `as_*` in `session.py`? (raised by the
       `jsonl-display-types` session, 2026-12-13)
+
+## bkz libraries
+
+- [ ] [todo.kb/2026-12-15-000-bkz-libraries--make-the-design-rules-the-shortest-path.md](todo.kb/2026-12-15-000-bkz-libraries--make-the-design-rules-the-shortest-path.md)
+      -- `bkz.*` namespace dists so code that follows
+      `~/.claude/design-rules.kb/` is the shortest code to write
 
 ## upstream-replies
 

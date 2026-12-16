@@ -56,15 +56,20 @@ installed: a ruff `banned-api` (TID251) entry steering `subprocess.run` to
 
 ## Implementation Steps
 
-- [ ] `bkz.errors`: settle `UserError`'s base from the two instances; port chatfs's decorator into `bkz.cli`
-- [ ] `bkz.sh`: reconcile `~/lib/pythonpath/bukzor/sh` with tacos-gha `lib/sh`; one `run`/`query`
+- [ ] `bkz.errors` (name open, ERRORS_NAME below): `UserError(Exception)`, ruled 2026-12-15; port chatfs's decorator into `bkz.cli`
+- [ ] `bkz.sh`: reconcile `~/lib/pythonpath/bukzor/sh` with tacos-gha `lib/sh`; one `run`/`query`, with tacos-gha's trace levels (`cli.kb/trace-effects-not-queries.md`)
+- [ ] Projects find the two once they exist
+  - [ ] `~/.claude/reference.kb/python/style.md`: one line naming them; it is read before any Python is written
+  - [ ] ruff `banned-api` (TID251) steering `subprocess.run` to `bkz.sh.run`, and a project template carrying it
+  - [ ] bukzor-tea `measure2`: declare the dependency; move `ratchet`'s bare `subprocess.run` calls over (about twenty)
 - [ ] `bkz.cli.of`: after MAIN_PARSE below
 - [ ] `bkz.entry_points`, `bkz.fake_bin`: lift from chatfs and bukzor-sandbox tests
 - [ ] `bkz.plan`: after a second plan-printing command exists besides bukzor-sandbox's
-- [ ] TID251 config + template
+- [ ] `~/.claude/design-rules.kb/`: move the rules only measure2 witnesses (`name-things-before-starting-them`, `limits-are-set-by-mechanism`, `identities-join-without-converters`, `cli.kb/every-stop-is-also-recorded`) to measure2's ledger, or find each a second instance
 
 ## Open Questions
 
+- ERRORS_NAME: `bkz.errors` or `bkz.error`?
 - MAIN_PARSE: is the argv grammar the plain function's signature, or the docstring's usage block?
 - MAIN_FACTORY_PRIOR: the owner recalls a "standard main" factory; where is it?
 - BASH_GAP: what serves a bash command the way `bkz.cli` serves Python?

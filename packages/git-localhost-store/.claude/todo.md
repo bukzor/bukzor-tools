@@ -1,5 +1,23 @@
 # TODOs
 
+- [ ] Record each store's worktree in the store's own config:
+      `[localhost-store] worktree = /path` (owner agreed 2026-12-16).
+      Not `core.worktree`, which git would obey, breaking moved
+      worktrees. `relocate.sh` writes it on relocate and recover, and
+      refreshes it on every hook run past `[ -L .git ]` when it
+      differs. That also gives the rename item below its detection
+      point. A recorded path that no longer leads back is evidence,
+      not proof of death: `mv` and bukzor-tmpwatch move worktrees
+      without firing hooks.
+- [ ] `git-localhost-store-scan`: the reverse index, store -> the
+      worktrees pointing at it (`.git` symlinks, and linked-worktree
+      `.git` files), over every filesystem holding the user's files.
+      Report by default; `--write` backfills the key above where
+      exactly one worktree points in, and reports, never writes, where
+      several do (copies). The store prune in
+      `~/.claude/sessions.kb/penguin.kb/prune-orphans-from-git-localhost-store.md`
+      consumes the same scan, plus the alternates closure: a store
+      that a surviving store borrows objects from survives.
 - [ ] Renaming a workdir silently orphans its store name. `relocate.sh`
       exits at `[ -L .git ]` before `$STORE` is ever compared to
       `readlink .git`, so after an `mv` the symlink still points at the

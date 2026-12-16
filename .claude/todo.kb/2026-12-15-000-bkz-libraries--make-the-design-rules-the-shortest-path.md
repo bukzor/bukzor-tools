@@ -1,6 +1,6 @@
 ---
 managed-by: Skill(llm-subtask)
-status: not-started
+status: in-progress
 ---
 
 # bkz libraries: make the design rules the shortest path
@@ -56,7 +56,16 @@ installed: a ruff `banned-api` (TID251) entry steering `subprocess.run` to
 
 ## Implementation Steps
 
-- [ ] `bkz.errors` (name open, ERRORS_NAME below): `UserError(Exception)`, ruled 2026-12-15; port chatfs's decorator into `bkz.cli`
+- [x] `bkz.errors`: `UserError(Exception)`, ruled 2026-12-15; chatfs's decorator ported into `bkz.cli` as `reports_user_errors`, with its tests
+  > [!DRAFT] agent-authored 2026-12-16, bkz-libraries, vetoable: ERRORS_NAME
+  > is `bkz.errors`. The stdlib has both forms (`email.errors`,
+  > `urllib.error`); the plural fits a module that holds foreseen failures,
+  > and `qualified-names-do-not-stutter.md` already writes `errors.UserError`.
+  > Layout: a one-module concept is one module, `lib/bkz/errors.py`; `bkz/`
+  > has no `__init__.py` in any dist (PEP 420), and the directory under
+  > `packages/` is the dist name exactly (`packages/bkz.errors/`). A
+  > single-module dist has nowhere to put `py.typed`, so a consumer outside
+  > this workspace type-checks it by inference.
 - [ ] `bkz.sh`: reconcile `~/lib/pythonpath/bukzor/sh` with tacos-gha `lib/sh`; one `run`/`query`, with tacos-gha's trace levels (`cli.kb/trace-effects-not-queries.md`)
 - [ ] Projects find the two once they exist
   - [ ] `~/.claude/reference.kb/python/style.md`: one line naming them; it is read before any Python is written
@@ -69,7 +78,6 @@ installed: a ruff `banned-api` (TID251) entry steering `subprocess.run` to
 
 ## Open Questions
 
-- ERRORS_NAME: `bkz.errors` or `bkz.error`?
 - MAIN_PARSE: is the argv grammar the plain function's signature, or the docstring's usage block?
 - MAIN_FACTORY_PRIOR: the owner recalls a "standard main" factory; where is it?
 - BASH_GAP: what serves a bash command the way `bkz.cli` serves Python?

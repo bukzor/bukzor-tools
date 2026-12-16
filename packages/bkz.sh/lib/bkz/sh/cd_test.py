@@ -60,6 +60,17 @@ class DescribeCd:
             assert os.environ["BKZ_PROBE"] == "1"
         assert "BKZ_PROBE" not in os.environ
 
+    def it_restores_the_environment_it_found(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        project = make_project(tmp_path, "export BKZ_PROBE=1\n")
+        monkeypatch.setenv("BKZ_SET_OUTSIDE", "1")
+        before = dict(os.environ)
+        with sh.cd(project):
+            os.environ["BKZ_SET_INSIDE"] = "1"
+            del os.environ["BKZ_SET_OUTSIDE"]
+        assert dict(os.environ) == before
+
     def it_works_where_no_envrc_is_found(self, monkeypatch: pytest.MonkeyPatch):
         monkeypatch.chdir("/usr")
         monkeypatch.setenv("PWD", "/usr")

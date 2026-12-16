@@ -84,9 +84,7 @@ installed: a ruff `banned-api` (TID251) entry steering `subprocess.run` to
   > [!DRAFT] agent-authored 2026-12-16, bkz-libraries, vetoable: `cd` runs
   > `direnv allow` only when `direnv status` finds an .envrc not yet allowed
   > (a denied one included), so a directory with no .envrc above it is not
-  > a failure; it reloads direnv on the way out too, so the block's
-  > variables do not outlive it (tacos-gha's left them set); a failing
-  > .envrc raises after moving back. `redirect` flushes Python's buffers
+  > a failure; a failing .envrc raises after moving back. `redirect` flushes Python's buffers
   > around each switch and traces the close of its saved descriptor.
   - [ ] Make `cd`'s direnv configurable; no shape chosen yet. tacos-gha's
         uses, three needs:
@@ -102,15 +100,23 @@ installed: a ruff `banned-api` (TID251) entry steering `subprocess.run` to
         - reload: `DIRENV_FILE='' direnv export bash` in `lib/make/pyenv`
           re-applies an .envrc direnv thinks is already loaded (after
           `unset MAKEFLAGS`).
-        > [!DRAFT] agent-authored 2026-12-16, bkz-libraries, vetoable:
-        > make layering `cd`'s default. On the way in, load and forget
-        > (amnesia); on the way out, restore a snapshot of os.environ rather
-        > than ask direnv to unload. Nested `cd`s then layer the
-        > more-specific .envrc over its enclosing one, as `workdir` did by
-        > hand, and the restore is exact. `direnv=False` covers "none";
-        > "reload" falls out, since amnesia means every entry loads afresh.
-        > Cost: a variable the block sets is gone after it, as with a
-        > subshell.
+        > [!@bukzor] 2026-12-16: "on the way out" is "a simple restore of
+        > stacked state". Done: `cd` snapshots os.environ on entry and
+        > restores it on exit, as a subshell would, so the block's own
+        > changes are undone too and the exit never runs direnv.
+        - [ ] Amnesia on the way in, by default? The owner is "not so sure".
+          Against it: `cd` into a subdirectory with its own .envrc would
+          stack rather than replace, unlike the owner's direnv shell (owner
+          parity) and unlike a replay of the trace log; an inner .envrc
+          using `source_up` applies the outer one twice (`PATH_add`
+          duplicates); unrelated directories inherit by Python nesting; a
+          child process that runs direnv sees nothing loaded and loads it
+          again.
+          > [!DRAFT] agent-authored 2026-12-16, bkz-libraries, vetoable:
+          > plain direnv by default (what `cd` does now); layering by an
+          > explicit call that unsets the four `DIRENV_*` variables, as the
+          > shell scripts did, undone by the enclosing `cd`'s restore.
+          > `direnv=False` for "none".
   - [ ] "Got JSON" result logging: tacos-gha printed each `json`/`jq`
         result one level above its command's trace. Restore at level 3?
         Explained to the owner 2026-12-16; no ruling.

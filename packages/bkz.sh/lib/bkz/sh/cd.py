@@ -15,20 +15,23 @@ DIRENV_ALLOWED = 0  # `direnv status --json`: 0 allowed, 1 not yet, 2 denied
 @contextmanager
 def cd(dirname: Path | str) -> Generator[Path]:
     """Run the block in `dirname` (relative to $PWD) with its direnv loaded,
-    then move back and restore the environment.
+    then move back to the directory and environment it found, as a subshell
+    would: what the block changed in os.environ is undone too.
 
     direnv is not optional: an .envrc found is allowed and loaded, and one
     that fails raises CalledProcessError -- after moving back.
     """
     oldpwd = Path(os.environ.get("PWD") or os.getcwd())
     newpwd = Path(os.path.normpath(oldpwd / dirname))
+    saved = dict(os.environ)
     _chdir(newpwd, shown=dirname)
     try:
         _load_direnv()
         yield newpwd
     finally:
         _chdir(oldpwd, shown=oldpwd)
-        _load_direnv()
+        os.environ.clear()
+        os.environ.update(saved)
 
 
 def _chdir(path: Path, shown: Path | str) -> None:

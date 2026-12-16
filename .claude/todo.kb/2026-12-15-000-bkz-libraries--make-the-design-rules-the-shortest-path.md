@@ -132,6 +132,17 @@ installed: a ruff `banned-api` (TID251) entry steering `subprocess.run` to
   - [ ] bukzor-tea `measure2`: declare the dependency; move `ratchet`'s bare `subprocess.run` calls over (about twenty)
 - [ ] `bkz.cli.of`: after MAIN_PARSE below
 - [ ] `bkz.entry_points`, `bkz.fake_bin`: lift from chatfs and bukzor-sandbox tests
+  > [!DRAFT] agent-authored 2026-12-16, bkz-libraries, vetoable: neither,
+  > yet. A fake binary shares one line across its two instances
+  > (`monkeypatch.setenv("PATH", f"{stubs}:...")`); the rest differs
+  > (bukzor-sandbox's `conftest.py` writes its `gh` from a string and
+  > replaces PATH; chatfs's `provider/cache_layout_test.py` ships a stub
+  > directory and prepends it), so it is plain code
+  > (`a-library-only-where-a-mechanism-is-needed.md`). The entry-point
+  > check has one instance (chatfs's `entry_points_test.py`), and it checks
+  > chatfs's naming (command = module path), which bukzor-tools does not
+  > follow. Its likely second instance: this repo's root `pyproject.toml`,
+  > which re-exports every member's `[project.scripts]` by hand.
 - [ ] `bkz.plan`: after a second plan-printing command exists besides bukzor-sandbox's
 - [ ] `~/.claude/design-rules.kb/`: move the rules only measure2 witnesses (`name-things-before-starting-them`, `limits-are-set-by-mechanism`, `identities-join-without-converters`, `cli.kb/every-stop-is-also-recorded`) to measure2's ledger, or find each a second instance
 
@@ -139,6 +150,13 @@ installed: a ruff `banned-api` (TID251) entry steering `subprocess.run` to
 
 - MAIN_PARSE: is the argv grammar the plain function's signature, or the docstring's usage block?
 - MAIN_FACTORY_PRIOR: the owner recalls a "standard main" factory; where is it?
+  Searched 2026-12-16 (`~/lib`, `~/bin`, `~/claude`, the owner's repos,
+  tacos-gha, bukzor.sandbox): no factory by name, and no signature-driven
+  argv parsing of the owner's. Nearest: tacos-gha `lib/ci/tacos_summary.py`
+  `main_helper(tacos_apply_summary)`, a plain function named for its command
+  adapted by a shared helper, but written by kneeyo1 (2024-03-13) and
+  specific to the summary commands. Not on disk: the Yelp-era repos (pgctl,
+  venv-update).
 - BASH_GAP: what serves a bash command the way `bkz.cli` serves Python?
 
 ## Success Criteria

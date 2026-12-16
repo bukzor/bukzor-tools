@@ -88,7 +88,29 @@ installed: a ruff `banned-api` (TID251) entry steering `subprocess.run` to
   > variables do not outlive it (tacos-gha's left them set); a failing
   > .envrc raises after moving back. `redirect` flushes Python's buffers
   > around each switch and traces the close of its saved descriptor.
-  - [ ] Make `cd`'s direnv configurable; no shape chosen yet.
+  - [ ] Make `cd`'s direnv configurable; no shape chosen yet. tacos-gha's
+        uses, three needs:
+        - none: `sh.cd(tmp_path, direnv=False)` in `conftest.py` (the `cwd`
+          fixture) and `spec/lib/slice_test.py`, entering a scratch dir.
+        - layer ("amnesia"): load an .envrc, then `unset DIRENV_DIFF
+          DIRENV_WATCHES DIRENV_FILE DIRENV_DIR`, so the next direnv load
+          builds on it instead of undoing it. `lib/ci/bin/with-user-env`
+          layers tacos-gha's .envrc over the user's;
+          `lib/ci/bin/default-shell-post-sudo` takes tacos-gha's as
+          defaults; `spec/conftest.py::workdir` does it in Python
+          (`del environ["DIRENV_*"]` between two nested `cd`s).
+        - reload: `DIRENV_FILE='' direnv export bash` in `lib/make/pyenv`
+          re-applies an .envrc direnv thinks is already loaded (after
+          `unset MAKEFLAGS`).
+        > [!DRAFT] agent-authored 2026-12-16, bkz-libraries, vetoable:
+        > make layering `cd`'s default. On the way in, load and forget
+        > (amnesia); on the way out, restore a snapshot of os.environ rather
+        > than ask direnv to unload. Nested `cd`s then layer the
+        > more-specific .envrc over its enclosing one, as `workdir` did by
+        > hand, and the restore is exact. `direnv=False` covers "none";
+        > "reload" falls out, since amnesia means every entry loads afresh.
+        > Cost: a variable the block sets is gone after it, as with a
+        > subshell.
   - [ ] "Got JSON" result logging: tacos-gha printed each `json`/`jq`
         result one level above its command's trace. Restore at level 3?
         Explained to the owner 2026-12-16; no ruling.

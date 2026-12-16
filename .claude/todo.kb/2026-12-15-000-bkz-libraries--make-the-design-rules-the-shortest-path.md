@@ -70,13 +70,30 @@ installed: a ruff `banned-api` (TID251) entry steering `subprocess.run` to
   > [!DRAFT] agent-authored 2026-12-16, bkz-libraries, vetoable: an effect
   > whose output is needed is a read verb at `level=1`
   > (`sh.json(cmd, level=1)`), not a second effect verb. Verbosity is a
-  > `ContextVar` (scoped, thread-safe) started from `$DEBUG`. Left behind
-  > until a caller needs them: `cd` (it runs direnv: its own concept),
-  > `line`, `redirect`, `banner`, `comment`, `uniq`, `get_HERE`, the `:`
-  > rewrite, `_wait`'s timeout, and the level-2 "Got JSON" result logging.
-  > Root pytest config gained `consider_namespace_packages`: without it a
-  > test under `bkz/sh/` puts that directory on `sys.path`, where `json.py`
-  > shadows the stdlib.
+  > `ContextVar` (scoped, thread-safe) started from `$DEBUG`. Root pytest
+  > config gained `consider_namespace_packages`: without it a test under
+  > `bkz/sh/` puts that directory on `sys.path`, where `json.py` shadows
+  > the stdlib.
+- [x] `bkz.sh`, second pass (2026-12-16): `sh.cd`, `sh.line`, `sh.redirect`,
+      `sh.uniq`, and `timeout=` on `run`, `query`, `json`, `returncode`,
+      `success`.
+  > [!@bukzor] 2026-12-16: wants `cd`, `line`, `redirect`, `uniq` and
+  > timeouts, "soon-ish"; `banner` perhaps not. `cd`'s direnv "should be
+  > configurable, somehow"; for now unconditional, and any failure fast and
+  > loud.
+  > [!DRAFT] agent-authored 2026-12-16, bkz-libraries, vetoable: `cd` runs
+  > `direnv allow` only when `direnv status` finds an .envrc not yet allowed
+  > (a denied one included), so a directory with no .envrc above it is not
+  > a failure; it reloads direnv on the way out too, so the block's
+  > variables do not outlive it (tacos-gha's left them set); a failing
+  > .envrc raises after moving back. `redirect` flushes Python's buffers
+  > around each switch and traces the close of its saved descriptor.
+  - [ ] Make `cd`'s direnv configurable; no shape chosen yet.
+  - [ ] "Got JSON" result logging: tacos-gha printed each `json`/`jq`
+        result one level above its command's trace. Restore at level 3?
+        Explained to the owner 2026-12-16; no ruling.
+  - Not ported, none asked for: `banner`, `comment`, `get_HERE`, the `:`
+    rewrite.
   - [ ] The old copies import it: dotfiles `bukzor/sh/` (one user,
         `bukzor/dotfiles/hg/hooks.py`) and `bukzor/xtrace.py` (no users
         found) retire; chatfs `lib/chatfs/shell/sh.py` and `user_error.py`

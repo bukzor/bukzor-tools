@@ -76,6 +76,65 @@ class DescribeLines:
         assert capfd.readouterr().err == ""
 
 
+class DescribeLine:
+    def it_returns_the_one_line(self):
+        assert sh.line(("echo", "ok")) == "ok"
+
+    def it_checks_for_errors(self):
+        with pytest.raises(sh.CalledProcessError) as raised:
+            _ = sh.line(("sh", "-c", "echo ok; exit 22"))
+        assert raised.value.returncode == 22
+
+    def it_fails_on_zero_lines(self):
+        with pytest.raises(sh.LessThanOneError):
+            _ = sh.line(("true", "zero results"))
+
+    def it_fails_on_more_than_one_line(self):
+        with pytest.raises(sh.MoreThanOneError):
+            _ = sh.line(("seq", "2"))
+
+
+class DescribeTimeout:
+    def it_stops_a_run(self):
+        with pytest.raises(sh.TimeoutExpired) as raised:
+            sh.run(("sleep", 9999), timeout=0.01)
+        assert str(raised.value).startswith("Command '('sleep', '9999')' timed out")
+
+    def it_stops_a_query(self):
+        with pytest.raises(sh.TimeoutExpired):
+            _ = sh.query(("sleep", 9999), timeout=0.01)
+
+
+class DescribeUniq:
+    def it_suppresses_repeated_messages(self, capfd: pytest.CaptureFixture[str]):
+        with sh.uniq():
+            sh.info("1")
+            sh.debug("2")
+            sh.info("1")
+            sh.debug("3")
+            sh.info("2")
+        sh.info("1")
+        assert capfd.readouterr().err == "1\n2\n3\n1\n"
+
+
+class DescribeRedirect:
+    def it_sends_one_fd_to_another(self, capfd: pytest.CaptureFixture[str]):
+        with sh.redirect(sh.STDOUT, sh.STDERR):
+            sh.run(("echo", "to err"))
+        sh.run(("echo", "to out"))
+        result = capfd.readouterr()
+        assert result.out == "to out\n"
+        assert "to err\n" in result.err
+
+    def it_traces_as_exec_when_loud(self, capfd: pytest.CaptureFixture[str]):
+        with sh.loud(), sh.redirect(sh.STDOUT, sh.STDERR) as saved:
+            pass
+        err = capfd.readouterr().err
+        assert err == (
+            PS4 + f"exec {saved}>&1 1>&2\n" + PS4 + f"exec 1>&{saved} {saved}>&-\n"
+        )
+
+
 class DescribeJson:
     def it_parses_one_value(self):
         assert sh.json(("echo", '{"a": "b", "c": 3}')) == {"a": "b", "c": 3}

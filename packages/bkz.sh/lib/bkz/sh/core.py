@@ -14,6 +14,7 @@ def run(
     *,
     env: Environ | None = None,
     input: str | None = None,
+    timeout: float | None = None,
     level: int = EFFECT,
 ) -> None:
     """Run a command to completion. Raises on error.
@@ -23,12 +24,15 @@ def run(
         ...
     subprocess.CalledProcessError: Command '('false', 'not ok')' returned non-zero exit status 1.
     """
-    _ = _wait(_popen(cmd, env=env, input=input, level=level), input=input)
+    _ = _wait(
+        _popen(cmd, env=env, input=input, level=level), input=input, timeout=timeout
+    )
 
 
-def query(cmd: Command, *, level: int = QUERY) -> str:
+def query(cmd: Command, *, timeout: float | None = None, level: int = QUERY) -> str:
     """A command's output, trailing newlines stripped. Raises on error."""
-    return _wait(_popen(cmd, capture_output=True, level=level)).stdout.rstrip("\n")
+    process = _popen(cmd, capture_output=True, level=level)
+    return _wait(process, timeout=timeout).stdout.rstrip("\n")
 
 
 def lines(cmd: Command, *, encoding: str = UTF8, level: int = QUERY) -> Iterator[str]:
@@ -48,18 +52,48 @@ def lines(cmd: Command, *, encoding: str = UTF8, level: int = QUERY) -> Iterator
     _ = _wait(process)
 
 
-def returncode(cmd: Command, *, level: int = QUERY) -> int:
+def line(cmd: Command, *, encoding: str = UTF8, level: int = QUERY) -> str:
+    """The one line of a command's output, as `lines` counts them. Raises on
+    error, and on zero lines or more than one."""
+    found = tuple(lines(cmd, encoding=encoding, level=level))
+    if len(found) == 1:
+        return found[0]
+    elif not found:
+        raise LessThanOneError(f"Expected one line, got zero: {cmd}")
+    else:
+        raise MoreThanOneError(f"Expected one line, got {len(found)}: {found}")
+
+
+class LessThanOneError(AssertionError):
+    """A command expected to print one line printed none."""
+
+
+class MoreThanOneError(AssertionError):
+    """A command expected to print one line printed several."""
+
+
+def returncode(
+    cmd: Command, *, timeout: float | None = None, level: int = QUERY
+) -> int:
     """Run a command and report its exit status.
 
     >>> returncode(('sh', '-c', 'exit 33'))
     33
     """
-    return _wait(_popen(cmd, level=level), check=False).returncode
+    process = _popen(cmd, level=level)
+    return _wait(process, timeout=timeout, check=False).returncode
 
 
-def success(cmd: Command, returncode: int = 0, *, level: int = QUERY) -> bool:
+def success(
+    cmd: Command,
+    returncode: int = 0,
+    *,
+    timeout: float | None = None,
+    level: int = QUERY,
+) -> bool:
     """Whether a command exits with `returncode`."""
-    return _wait(_popen(cmd, level=level), check=False).returncode == returncode
+    process = _popen(cmd, level=level)
+    return _wait(process, timeout=timeout, check=False).returncode == returncode
 
 
 def _popen(
@@ -84,12 +118,15 @@ def _popen(
 
 
 def _wait(
-    process: subprocess.Popen[str], input: str | None = None, check: bool = True
+    process: subprocess.Popen[str],
+    input: str | None = None,
+    timeout: float | None = None,
+    check: bool = True,
 ) -> subprocess.CompletedProcess[str]:
     """Finish a process: the last half of stdlib's `subprocess.run`."""
     with process:
         try:
-            stdout, stderr = process.communicate(input)
+            stdout, stderr = process.communicate(input, timeout=timeout)
         except:  # Including KeyboardInterrupt, communicate handled that.
             process.kill()
             # We don't call process.wait() as .__exit__ does that for us.

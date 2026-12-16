@@ -9,9 +9,11 @@ from .io import QUERY, UTF8
 from .types import Command, JsonValue
 
 
-def json(cmd: Command, *, level: int = QUERY) -> JsonValue:
+def json(
+    cmd: Command, *, timeout: float | None = None, level: int = QUERY
+) -> JsonValue:
     """Parse the one JSON value on a command's stdout; None for no output."""
-    text = query(cmd, level=level)
+    text = query(cmd, timeout=timeout, level=level)
     if not text:
         return None
     return cast(JsonValue, JSON.loads(text))

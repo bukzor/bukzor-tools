@@ -105,7 +105,11 @@ class DescribeGitTracksContent:
         git(repo, "commit", "-qm", "vendor")
         assert git_tracks_content(repo / "trash")
 
-    def it_is_true_outside_any_work_tree(self, tmp_path: Path):
+    def it_is_true_outside_any_work_tree(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        # $TMPDIR may itself sit inside a work tree (a dotfiles repo at ~)
+        monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
         loose = tmp_path / "loose"
         loose.mkdir()
         assert git_tracks_content(loose)

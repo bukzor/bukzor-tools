@@ -55,9 +55,14 @@ def git_env() -> dict[str, str]:
     Hooks and wrappers export GIT_DIR, GIT_INDEX_FILE and friends. Inheriting
     them makes every query answer for the caller's repository instead of the
     path being asked about -- which here decides whether a directory is scratch
-    or content.
+    or content. GIT_CEILING_DIRECTORIES names no repository, only where
+    discovery stops looking, so it passes through.
     """
-    return {name: v for name, v in os.environ.items() if not name.startswith("GIT_")}
+    return {
+        name: v
+        for name, v in os.environ.items()
+        if not name.startswith("GIT_") or name == "GIT_CEILING_DIRECTORIES"
+    }
 
 
 def git_tracks_content(path: Path) -> bool:

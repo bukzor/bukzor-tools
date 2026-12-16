@@ -42,10 +42,6 @@ a subtraction the owner may or may not want; none is a defect.
 - [ ] Is `entry_count` worth its cost? It walks a whole batch with `rglob`
       just to print `(N entries)`, against a quarantine last measured at
       3.8G. A feature question, not a simplification.
-- [ ] `roots_test.py::it_is_true_outside_any_work_tree` fails whenever
-      `$TMPDIR` sits inside a git work tree (here: under the `~` dotfiles
-      repo), which fails every local pre-commit run. Likely fix: set
-      `GIT_CEILING_DIRECTORIES` to `tmp_path` in the test. (2026-12-13)
 
 ## claude-code-archeology
 

@@ -2,7 +2,7 @@
 status: missing
 effort-sweh: 1
 replaces:
-  - ~/repo/github.com/bukzor/bukzor-tools/packages/claude-code-archeology/lib/claude_code_archeology/inventory.py
+  - ~/repo/github.com/bukzor/bukzor-tools/packages/pypi/claude-code-archeology/lib/claude_code_archeology/inventory.py
   - ~/claude/homedir-archeology/claude-code-holistics/members.py
   - ~/claude/homedir-archeology/claude-code-holistics/pending.py
 ---

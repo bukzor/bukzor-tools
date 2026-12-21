@@ -48,7 +48,7 @@ build-backend = "hatchling.build"
 bypass-selection = true
 
 [tool.uv.workspace]
-members = ["packages/*"]
+members = ["packages/pypi/*"]
 
 [tool.uv.sources]
 bukzor-tmpwatch = { workspace = true }

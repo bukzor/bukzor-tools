@@ -1,5 +1,5 @@
 ---
-path: ~/repo/github.com/bukzor/bukzor-tools/packages/claude-code-archeology/lib/claude_code_archeology/inventory.py
+path: ~/repo/github.com/bukzor/bukzor-tools/packages/pypi/claude-code-archeology/lib/claude_code_archeology/inventory.py
 replaced-by:
   - ../stages.kb/session-reduction.md
   - ../commands.kb/claude-inventory-index.md

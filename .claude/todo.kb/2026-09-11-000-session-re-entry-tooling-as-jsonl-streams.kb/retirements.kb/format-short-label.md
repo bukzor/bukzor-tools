@@ -1,5 +1,5 @@
 ---
-path: ~/repo/github.com/bukzor/bukzor-tools/packages/claude-code-archeology/lib/claude_code_archeology/format_short.py
+path: ~/repo/github.com/bukzor/bukzor-tools/packages/pypi/claude-code-archeology/lib/claude_code_archeology/format_short.py
 replaced-by:
   - ../stages.kb/record-decoding.md
 ---

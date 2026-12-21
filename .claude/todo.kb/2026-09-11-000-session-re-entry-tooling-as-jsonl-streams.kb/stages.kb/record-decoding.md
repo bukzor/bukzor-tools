@@ -2,7 +2,7 @@
 status: built
 effort-sweh: 3
 replaces:
-  - ~/repo/github.com/bukzor/bukzor-tools/packages/claude-code-archeology/lib/claude_code_archeology/format_short.py
+  - ~/repo/github.com/bukzor/bukzor-tools/packages/pypi/claude-code-archeology/lib/claude_code_archeology/format_short.py
   - ~/claude/homedir-archeology/claude-code-holistics/render.py
   - ~/claude/homedir-archeology/claude-code-holistics/usage-mix.py
 ---

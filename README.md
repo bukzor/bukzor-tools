@@ -1,7 +1,7 @@
 # bukzor-tools
 
 Assorted small tools: too small for their own repos, too heavy for
-dotfiles. One package per tool under `packages/`, plus a `bukzor-tools`
+dotfiles. One package per tool under `packages/pypi/`, plus a `bukzor-tools`
 meta-package that depends on all of them.
 
 Dotfiles hold glue -- wrappers and shims that only make sense beside my
@@ -13,18 +13,18 @@ dotfiles.
 
 | package                                                     | command                                                                      | what it does                                                  |
 | ----------------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| [bukzor-tmpwatch](packages/bukzor-tmpwatch)                 | `bukzor-tmpwatch`, `-install`                                                | GC scratch dirs in two phases: quarantine, then purge          |
-| [claude-code-archeology](packages/claude-code-archeology)   | `claude-search`, `claude-inventory`, `claude-branch-list`, `-branch-extract`, `claude-jsonl-display` | find, resume and recover past Claude Code sessions            |
-| [claude-code-slug](packages/claude-code-slug)               | `claude-slug`, `claude-path`                                                 | Claude Code's `projects/<slug>/` path encoding                |
-| [git-localhost-store](packages/git-localhost-store)         | `git-localhost-store`, `-install`                                            | keep every `.git` in a central store, so `rm -rf` can't lose commits |
-| [google-issuetracker](packages/google-issuetracker)         | `google-issuetracker`                                                        | search Google's public issue trackers (Buganizer) anonymously |
-| [upstream-replies](packages/upstream-replies)               | `upstream-replies`                                                           | nag when bug reports I filed get replies                      |
+| [bukzor-tmpwatch](packages/pypi/bukzor-tmpwatch)                 | `bukzor-tmpwatch`, `-install`                                                | GC scratch dirs in two phases: quarantine, then purge          |
+| [claude-code-archeology](packages/pypi/claude-code-archeology)   | `claude-search`, `claude-inventory`, `claude-branch-list`, `-branch-extract`, `claude-jsonl-display` | find, resume and recover past Claude Code sessions            |
+| [claude-code-slug](packages/pypi/claude-code-slug)               | `claude-slug`, `claude-path`                                                 | Claude Code's `projects/<slug>/` path encoding                |
+| [git-localhost-store](packages/pypi/git-localhost-store)         | `git-localhost-store`, `-install`                                            | keep every `.git` in a central store, so `rm -rf` can't lose commits |
+| [google-issuetracker](packages/pypi/google-issuetracker)         | `google-issuetracker`                                                        | search Google's public issue trackers (Buganizer) anonymously |
+| [upstream-replies](packages/pypi/upstream-replies)               | `upstream-replies`                                                           | nag when bug reports I filed get replies                      |
 
 ## Install
 
 ```bash
 uv tool install --editable .                             # everything, shims into ~/.local/bin
-uv tool install --editable ./packages/upstream-replies   # or just one
+uv tool install --editable ./packages/pypi/upstream-replies   # or just one
 ```
 
 `--editable` is load-bearing. Without it uv copies the source into the

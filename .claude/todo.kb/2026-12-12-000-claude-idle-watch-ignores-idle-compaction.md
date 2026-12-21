@@ -11,7 +11,7 @@ fix the false wakes". It stands alone: no `CLAUDE.md` here covers it.
 
 ## Problem Statement
 
-`claude-idle-watch` (`packages/claude-code-archeology/lib/claude_code_archeology/idle_watch.py`,
+`claude-idle-watch` (`packages/pypi/claude-code-archeology/lib/claude_code_archeology/idle_watch.py`,
 its docstring says what it does) reports an agent that has sat idle 30
 minutes, keyed by name, status and `statusUpdatedAt`. Claude Code compacts
 an idle session before its prompt cache expires ("Compacted while idle,

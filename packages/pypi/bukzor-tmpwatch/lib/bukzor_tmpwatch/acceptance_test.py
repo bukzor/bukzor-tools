@@ -25,7 +25,7 @@ BIN = Path(sys.executable).parent
 COMMAND = BIN / "bukzor-tmpwatch"
 INSTALLER = BIN / "bukzor-tmpwatch-install"
 PACKAGE = Path(__file__).parent
-REPO = PACKAGE.parents[3]
+REPO = PACKAGE.parents[4]
 DAY = 24 * 60 * 60
 OLD = 1_000_000_000.0
 

@@ -192,7 +192,7 @@ operations — not conditionals, assignments, echo statements.
 
 ## Testing
 
-`uv run pytest packages/git-localhost-store` drives real git through
+`uv run pytest packages/pypi/git-localhost-store` drives real git through
 real hooks, with every XDG path and the git config redirected into
 `tmp_path` — see `lib/git_localhost_store/cli_test.py`. A test that
 reached the real store would be editing the repositories this tool

@@ -5,7 +5,7 @@ it is broken. A test nobody has watched fail is a test that proves nothing, and
 most of these tests were written after the code they cover, so this is how they
 earn their claim. Run it from anywhere:
 
-    uv run python packages/bukzor-tmpwatch/mutate.py
+    uv run python packages/pypi/bukzor-tmpwatch/mutate.py
 
 It edits files in place and restores them in a finally block. If it is killed
 mid-run, `git status` shows what is still mutated.
@@ -18,9 +18,9 @@ import sys
 from pathlib import Path
 
 PKG = Path(__file__).resolve().parent
-REPO = PKG.parents[1]
+REPO = PKG.parents[2]
 LIB = PKG / "lib/bukzor_tmpwatch"
-T = "packages/bukzor-tmpwatch/lib/bukzor_tmpwatch"
+T = "packages/pypi/bukzor-tmpwatch/lib/bukzor_tmpwatch"
 
 MUTATIONS = [
     # --- settings are mandatory, never guessed ---

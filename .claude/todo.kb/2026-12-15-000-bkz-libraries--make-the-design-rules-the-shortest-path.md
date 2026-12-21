@@ -31,7 +31,7 @@ Evidence, cited by file and line: `2026-12-15-000-bkz-libraries--make-the-design
 ## Proposed Solution
 
 PEP 420 namespace packages under `bkz.` ("bkz." means nothing; it avoids
-collisions), one concept per distribution, each in `packages/` here. Names
+collisions), one concept per distribution, each in `packages/pypi/` here. Names
 are chosen for the call site.
 
 > [!DRAFT] agent-authored 2026-12-15, c2c75d77, vetoable: the cut below.
@@ -63,7 +63,7 @@ installed: a ruff `banned-api` (TID251) entry steering `subprocess.run` to
   > and `qualified-names-do-not-stutter.md` already writes `errors.UserError`.
   > Layout: a one-module concept is one module, `lib/bkz/errors.py`; `bkz/`
   > has no `__init__.py` in any dist (PEP 420), and the directory under
-  > `packages/` is the dist name exactly (`packages/bkz.errors/`). A
+  > `packages/pypi/` is the dist name exactly (`packages/pypi/bkz.errors/`). A
   > single-module dist has nowhere to put `py.typed`, so a consumer outside
   > this workspace type-checks it by inference.
 - [x] `bkz.sh`: tacos-gha `lib/sh` ported; `sh.run` traces at level 1, every read (`query`, `lines`, `json`, `jq`, `returncode`, `success`) at 2, any call takes `level=`. The dotfiles copy is a pre-2024-01-29 snapshot of tacos-gha's (before `cee295c` str-not-bytes and `3ea0712` debug levels), so it had nothing to merge.

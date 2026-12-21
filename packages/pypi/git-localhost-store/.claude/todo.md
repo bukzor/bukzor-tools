@@ -42,3 +42,12 @@
       read-through: they cover distinct entry points -- explicit adopt of
       a ref-less `.git` vs. clone-with-refs merge -- so likely keep both,
       maybe rename.)
+- [ ] Relocating a repo that has submodules breaks them. A submodule's
+      `core.worktree`, in `.git/modules/<name>/config`, is relative to the
+      real git dir, so it no longer resolves once `.git` is a symlink into
+      the store: every git command in the submodule dies with `cannot chdir`.
+      Hit live 2026-12-21, when `~/.git` became a store symlink at 14:49 and
+      `~/.claude/sessions.kb` stopped working (which command triggered it was
+      not traced). Fixed there by making that one path absolute. Any other
+      submodule in a relocated repo is exposed. Options: rewrite the paths on
+      relocate, or refuse to relocate while `.git/modules` exists.

@@ -364,7 +364,7 @@ MUTATIONS = [
     (
         "broken pipe unhandled",
         LIB / "cli.py",
-        "    signal.signal(signal.SIGPIPE, signal.SIG_DFL)",
+        "    _ = signal.signal(signal.SIGPIPE, signal.SIG_DFL)",
         "    pass",
         f"{T}/acceptance_test.py::DescribeTheCommand::it_tolerates_a_reader_that_stops_early",
     ),
@@ -400,7 +400,7 @@ MUTATIONS = [
     (
         "hint overtakes the report",
         LIB / "cli.py",
-        "        sys.stdout.flush()",
+        "        _ = sys.stdout.flush()",
         "        pass",
         f"{T}/acceptance_test.py::DescribeTheCommand::it_prints_the_hint_after_the_report_it_comments_on",
     ),

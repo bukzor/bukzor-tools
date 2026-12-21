@@ -14,3 +14,14 @@ jobs:
       - run: sudo apt-get install -y direnv && direnv allow . && direnv export gha >> "$GITHUB_ENV"
       - run: uv sync --all-packages
       - run: pre-commit run --all-files
+        env:
+          SKIP: psgallery
+
+  psgallery:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Windows PowerShell 5.1 runs it; the image's PowerShell 7 fetches the
+      # pinned dev tools. No uv, no Python.
+      - run: ./lint-and-test-powershell.ps1
+        shell: powershell

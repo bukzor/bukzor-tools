@@ -50,3 +50,12 @@ repos:
         entry: no root tooling for this registry (known - pypi, psgallery)
         language: fail
         files: '^packages/(?!pypi/|psgallery/)'
+
+      # Windows PowerShell 5.1 runs it, so on WSL this goes through
+      # interop; the ci `pypi` job (ubuntu) skips it, the `psgallery` job runs it.
+      - id: psgallery
+        name: lint-and-test-powershell
+        entry: ./lint-and-test-powershell.ps1
+        language: system
+        files: '\.(ps1|psm1|psd1)$'
+        pass_filenames: false

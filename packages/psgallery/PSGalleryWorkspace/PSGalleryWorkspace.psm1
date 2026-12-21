@@ -68,10 +68,29 @@ function Get-LintTarget {
         }
 }
 
+function Get-LintSetting {
+    # PSScriptAnalyzer settings for a workspace with no
+    # PSScriptAnalyzerSettings.psd1 of its own.
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param([string]$PowerShell)
+    $target = if ($PowerShell -eq '7') { '7.0' } else { '5.1' }
+    @{
+        IncludeDefaultRules = $true
+        Rules = @{
+            PSUseCompatibleSyntax = @{ Enable = $true; TargetVersions = @($target) }
+            PSPlaceOpenBrace = @{ Enable = $true }
+            PSPlaceCloseBrace = @{ Enable = $true }
+            PSUseConsistentIndentation = @{ Enable = $true }
+            PSUseConsistentWhitespace = @{ Enable = $true }
+        }
+    }
+}
+
 function Import-Tool {
     # Import the saved version of a dev tool that meets its requirement,
     # saving one first if none does. Saving needs PowerShell 7 (pwsh.exe),
-    # which carries PSResourceGet; Windows PowerShell 5.1 runs everything else.
+    # which carries PSResourceGet, whichever PowerShell runs the tests.
     [CmdletBinding()]
     param([string]$Tools, [string]$Name, [hashtable]$Spec)
     $want = ConvertFrom-VersionRequirement -Name $Name -Spec $Spec.version
@@ -93,7 +112,7 @@ function Import-Tool {
 function Test-PSGalleryWorkspace {
     <#
     .SYNOPSIS
-    Lint and test every module under <Path>\packages\psgallery, on Windows PowerShell 5.1.
+    Lint and test every module under <Path>\packages\psgallery, on the PowerShell it targets.
 
     .DESCRIPTION
     Reads the dev tools (Pester, PSScriptAnalyzer) and their versions from
@@ -102,13 +121,19 @@ function Test-PSGalleryWorkspace {
     repo. No module path on the machine changes. Then checks that each entry
     of packages\psgallery is a directory <Name> holding <Name>.psd1, runs
     PSScriptAnalyzer (with <Path>\PSScriptAnalyzerSettings.psd1 if present,
-    else this module's), and runs Pester.
+    else this module's defaults), and runs Pester.
 
     Prints every finding and the Pester report, then throws if any check
     failed, so `powershell -File` on a calling script exits 1.
 
     .PARAMETER Path
     The repo root. Defaults to the current location.
+
+    .PARAMETER PowerShell
+    The PowerShell the workspace's code targets: '5.1' (Windows PowerShell,
+    powershell.exe) or '7' (pwsh.exe). Tests run there, relaunching this
+    command in it when the current session is the other one, and lint checks
+    syntax against it.
 
     .PARAMETER LintExclude
     Wildcard patterns on full paths of files not to lint.
@@ -118,9 +143,31 @@ function Test-PSGalleryWorkspace {
     param(
         [Parameter(Position = 0)]
         [string]$Path = (Get-Location).ProviderPath,
+        [ValidateSet('5.1', '7')]
+        [string]$PowerShell = '5.1',
         [string[]]$LintExclude = @()
     )
     $ErrorActionPreference = 'Stop'
+
+    $here = if ($PSVersionTable.PSVersion.Major -ge 7) { '7' } else { '5.1' }
+    if ($here -ne $PowerShell) {
+        $exe = if ($PowerShell -eq '7') { 'pwsh.exe' } else { 'powershell.exe' }
+        # PowerShell 7 ignores the Windows zone map: it puts any UNC host with
+        # a dot in the Internet zone, where RemoteSigned refuses an unsigned
+        # script. \\wsl$\ names the same share with no dot.
+        $share = { param($p) ($p -replace '^\\\\wsl\.localhost\\', '\\wsl$$\') -replace "'", "''" }
+        $quoted = ($LintExclude | ForEach-Object { "'{0}'" -f ($_ -replace "'", "''") }) -join ','
+        $call = "Import-Module '{0}' -Force; Test-PSGalleryWorkspace -Path '{1}' -PowerShell {2}" -f
+        (& $share $PSScriptRoot), (& $share $Path), $PowerShell
+        if ($quoted) {
+            $call += " -LintExclude $quoted"
+        }
+        & $exe -NoProfile -NonInteractive -Command $call
+        if ($LASTEXITCODE -ne 0) {
+            throw "lint and test failed under $exe"
+        }
+        return
+    }
 
     $required = Import-PowerShellDataFile (Join-Path $Path 'requirements.psd1')
     $tools = Join-Path $env:LOCALAPPDATA 'PSGalleryWorkspace\tools'
@@ -135,7 +182,7 @@ function Test-PSGalleryWorkspace {
 
     $settings = Join-Path $Path 'PSScriptAnalyzerSettings.psd1'
     if (-not (Test-Path $settings)) {
-        $settings = Join-Path $PSScriptRoot 'PSScriptAnalyzerSettings.psd1'
+        $settings = Get-LintSetting -PowerShell $PowerShell
     }
     $findings = @(Get-LintTarget -Packages $packages -Exclude $LintExclude |
             ForEach-Object { Invoke-ScriptAnalyzer -Path $_.FullName -Settings $settings })

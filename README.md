@@ -82,13 +82,17 @@ pre-commit run --all-files
 
 ### psgallery
 
-No uv and no Python: Windows PowerShell 5.1 runs everything, and
-PowerShell 7 (`winget install --id Microsoft.PowerShell`) only fetches
-the dev tools pinned in `requirements.psd1`, once, into
-`%LOCALAPPDATA%\PSGalleryWorkspace\tools`.
+No uv and no Python. Tests run on the PowerShell a repo's code targets,
+which its stub declares to `Test-PSGalleryWorkspace -PowerShell`: `5.1`
+(the default, Windows PowerShell) or `7`. PowerShell 7
+(`winget install --id Microsoft.PowerShell`) also fetches the dev tools
+pinned in `requirements.psd1`, once, into
+`%LOCALAPPDATA%\PSGalleryWorkspace\tools`. `PSGalleryWorkspace` itself
+runs on both, so ci tests it on both:
 
 ```bash
-./lint-and-test-powershell.ps1   # from WSL, or from Windows PowerShell
+./lint-and-test-powershell.ps1                 # from WSL: on 5.1
+./lint-and-test-powershell.ps1 -PowerShell 7   # on 7
 ```
 
 ## Adding a tool
@@ -105,8 +109,8 @@ people who installed the meta-package).
 ### psgallery
 
 `packages/psgallery/<Module>/` holds `<Module>.psd1` (explicit
-`FunctionsToExport`, `PowerShellVersion = '5.1'`,
-`CompatiblePSEditions = @('Desktop')`), `<Module>.psm1`, and
+`FunctionsToExport`; `PowerShellVersion` and `CompatiblePSEditions` for
+the PowerShell it runs on), `<Module>.psm1`, and
 `<Module>.Tests.ps1` (Pester 6) beside them. Nothing to register: the
 runner checks every directory there, and fails on one without its
 manifest.

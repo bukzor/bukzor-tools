@@ -61,7 +61,7 @@ Describe 'Find-SavedTool' {
 }
 
 Describe 'Get-MembershipProblem' {
-    It 'names each entry that is not a directory holding <Name>.psd1' {
+    It 'names each entry that is not a directory holding its own manifest' {
         New-Item -ItemType Directory TestDrive:\members\Good, TestDrive:\members\Bogus | Out-Null
         Set-Content TestDrive:\members\Good\Good.psd1 '@{}'
         Set-Content TestDrive:\members\Bogus\Bogus.psm1 ''
@@ -89,18 +89,29 @@ Describe 'Get-LintTarget' {
     }
 }
 
+Describe 'Get-LintSetting' {
+    It 'checks syntax against the PowerShell the workspace declares' {
+        InModuleScope PSGalleryWorkspace {
+            @((Get-LintSetting -PowerShell '5.1').Rules.PSUseCompatibleSyntax.TargetVersions) +
+            @((Get-LintSetting -PowerShell '7').Rules.PSUseCompatibleSyntax.TargetVersions) |
+                Should -Be '5.1', '7.0'
+        }
+    }
+}
+
 Describe 'a workspace stub run by powershell -File' {
     BeforeAll {
         $script:repo = (Resolve-Path "$PSScriptRoot\..\..\..").ProviderPath
         $script:moduleDir = $PSScriptRoot
-        function Invoke-Stub([string]$workspace) {
+        $script:here = if ($PSVersionTable.PSVersion.Major -ge 7) { '7' } else { '5.1' }
+        function Invoke-Stub([string]$workspace, [string]$powershell = $here) {
             $stub = Join-Path $workspace 'lint-and-test-powershell.ps1'
             Set-Content $stub (
                 "Import-Module '$moduleDir' -Force`n" +
-                'Test-PSGalleryWorkspace -Path $PSScriptRoot')
+                "Test-PSGalleryWorkspace -Path `$PSScriptRoot -PowerShell $powershell")
             # Its stderr arrives as error records; under Stop the first would throw.
             $ErrorActionPreference = 'Continue'
-            & (Join-Path $PSHOME 'powershell.exe') -NonInteractive -File $stub *> (Join-Path $workspace 'out.txt')
+            & (Get-Process -Id $PID).Path -NonInteractive -File $stub *> (Join-Path $workspace 'out.txt')
             $LASTEXITCODE
         }
     }
@@ -148,6 +159,7 @@ Describe 'Get-Good' {
     It 'exits 0 on a clean workspace' {
         $exit = Invoke-Stub $ws
         $exit | Should -Be 0 -Because (Get-Content -Raw "$ws\out.txt")
+        Get-Content -Raw "$ws\out.txt" | Should -Match 'Tests Passed: 1,'
     }
 
     It 'exits 1 on a lint finding' {
@@ -161,6 +173,16 @@ Describe 'Get-Good' {
             Set-Content "$ws\packages\psgallery\Good\Good.Tests.ps1"
         Invoke-Stub $ws | Should -Be 1
         Get-Content -Raw "$ws\out.txt" | Should -Match 'Failed: 1'
+    }
+
+    It 'runs the tests on the PowerShell the workspace declares' {
+        $there = if ($here -eq '7') { '5.1' } else { '7' }
+        Set-Content "$ws\packages\psgallery\Good\Edition.Tests.ps1" (
+            "Describe 'the runtime' { It 'is $there' { " +
+            "`$PSVersionTable.PSVersion.Major -ge 7 | Should -Be `$$($there -eq '7') } }")
+        $exit = Invoke-Stub $ws $there
+        $exit | Should -Be 0 -Because (Get-Content -Raw "$ws\out.txt")
+        Get-Content -Raw "$ws\out.txt" | Should -Match "\[\+\] is $there"
     }
 
     It 'exits 1 on a package directory with no manifest' {

@@ -5,7 +5,7 @@
     Author = 'Buck Evan'
     Description = 'Lint and test every module under a repo''s packages\psgallery, with pinned PSScriptAnalyzer and Pester.'
     PowerShellVersion = '5.1'
-    CompatiblePSEditions = @('Desktop')
+    CompatiblePSEditions = @('Desktop', 'Core')
     FunctionsToExport = @('Test-PSGalleryWorkspace')
     CmdletsToExport = @()
     VariablesToExport = @()

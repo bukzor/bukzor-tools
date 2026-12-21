@@ -19,9 +19,13 @@ jobs:
 
   psgallery:
     runs-on: windows-latest
+    strategy:
+      matrix:
+        # PSGalleryWorkspace runs on both, so it is tested on both.
+        powershell: ["5.1", "7"]
     steps:
       - uses: actions/checkout@v4
-      # Windows PowerShell 5.1 runs it; the image's PowerShell 7 fetches the
-      # pinned dev tools. No uv, no Python.
-      - run: ./lint-and-test-powershell.ps1
+      # The image's PowerShell 7 fetches the pinned dev tools; the tests run
+      # on the matrix's PowerShell. No uv, no Python.
+      - run: ./lint-and-test-powershell.ps1 -PowerShell ${{ matrix.powershell }}
         shell: powershell

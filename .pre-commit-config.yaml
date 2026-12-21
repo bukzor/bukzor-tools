@@ -36,3 +36,17 @@ repos:
         language: system
         types: [python]
         pass_filenames: false
+
+      # Layout: packages/<registry>/<dist>/ holds package directories only,
+      # and only for registries the root has tooling for.
+      - id: packages-hold-only-package-directories
+        name: packages/<registry>/ holds only package directories
+        entry: ecosystem tooling goes at the repo root, not here
+        language: fail
+        files: '^packages/([^/]+|[^/]+/[^/]+)$'
+
+      - id: packages-known-registries
+        name: packages/ holds only known registries
+        entry: no root tooling for this registry (known - pypi, psgallery)
+        language: fail
+        files: '^packages/(?!pypi/|psgallery/)'

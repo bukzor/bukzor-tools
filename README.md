@@ -2,7 +2,7 @@
 
 Assorted small tools: too small for their own repos, too heavy for
 dotfiles. One package per tool under `packages/pypi/`, plus a `bukzor-tools`
-meta-package that depends on all of them.
+meta-package there that depends on all of them.
 
 Dotfiles hold glue -- wrappers and shims that only make sense beside my
 config. These are programs: they carry knowledge worth testing, grow
@@ -23,8 +23,8 @@ dotfiles.
 ## Install
 
 ```bash
-uv tool install --editable .                             # everything, shims into ~/.local/bin
-uv tool install --editable ./packages/pypi/upstream-replies   # or just one
+uv tool install --editable packages/pypi/bukzor-tools      # everything, shims into ~/.local/bin
+uv tool install --editable packages/pypi/upstream-replies  # or just one
 ```
 
 `--editable` is load-bearing. Without it uv copies the source into the
@@ -59,7 +59,7 @@ pre-commit run --all-files
 Copy the shape of the smallest existing package: a `pyproject.toml`
 (hatchling, `packages = ["lib/NAME"]`, a `[project.scripts]` entry), the
 module under `lib/`, and `*_test.py` beside the code it tests. Add it to
-the meta-package's `dependencies`, `[tool.uv.sources]`, and
+`packages/pypi/bukzor-tools`' `dependencies`, `[tool.uv.sources]`, and
 `[project.scripts]` (that last one is what puts the command on PATH for
 people who installed the meta-package).
 

@@ -1,0 +1,55 @@
+[project]
+name = "bukzor-tools"
+version = "0.1.0"
+description = "Meta-package: brings in every tool in this repo"
+license = "Apache-2.0"
+authors = [{ name = "Buck Evan", email = "workitharder+pypi@gmail.com" }]
+requires-python = ">=3.13"
+dependencies = [
+  "bukzor-tmpwatch",
+  "claude-code-archeology",
+  "claude-code-slug",
+  "git-localhost-store",
+  "google-issuetracker",
+  "upstream-replies",
+]
+
+[project.scripts]
+# Re-exported from the member packages, so `uv tool install bukzor-tools`
+# yields every command: uv only creates shims for the named package.
+bukzor-tmpwatch = "bukzor_tmpwatch.cli:main"
+bukzor-tmpwatch-install = "bukzor_tmpwatch.install:main"
+claude-slug = "claude_code_slug.slug:main"
+claude-path = "claude_code_slug.path:main"
+claude-search = "claude_code_archeology.search:main"
+claude-inventory = "claude_code_archeology.inventory:main"
+claude-branch-list = "claude_code_archeology.branch_list:main"
+claude-branch-extract = "claude_code_archeology.branch_extract:main"
+claude-jsonl-truncate = "claude_code_archeology.truncate:main"
+claude-agent-unstop = "claude_code_archeology.unstop:main"
+claude-idle-watch = "claude_code_archeology.idle_watch:main"
+claude-jsonl-records = "claude_code_archeology.records:main"
+claude-jsonl-display = "claude_code_archeology.display:main"
+git-localhost-store = "git_localhost_store.cli:main"
+git-localhost-store-install = "git_localhost_store.install:main"
+google-issuetracker = "google_issuetracker.cli:main"
+upstream-replies = "upstream_replies.cli:main"
+
+[project.urls]
+Repository = "https://github.com/bukzor/bukzor-tools"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+# no code of its own -- this package exists to depend on the others
+bypass-selection = true
+
+[tool.uv.sources]
+bukzor-tmpwatch = { workspace = true }
+claude-code-archeology = { workspace = true }
+claude-code-slug = { workspace = true }
+git-localhost-store = { workspace = true }
+google-issuetracker = { workspace = true }
+upstream-replies = { workspace = true }

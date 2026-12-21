@@ -31,5 +31,8 @@ build-backend = "hatchling.build"
 packages = ["lib/git_localhost_store"]
 exclude = ["**/*_test.py"]
 
+[tool.uv.sources]
+claude-code-slug = { workspace = true }
+
 # llm-kb (kb tooling for docs/) returns as a dev dependency once it is on PyPI;
 # a sibling-checkout path source breaks `uv sync` anywhere else, CI included.

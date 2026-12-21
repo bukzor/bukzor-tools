@@ -202,3 +202,18 @@ a subtraction the owner may or may not want; none is a defect.
       resolution step before `repos/O/R/discussions/N`'s `updated_at` can be
       read. Check that a new comment moves `updated_at`. Raised 2026-12-07
       by the session `pyright-gap-report`.
+
+## PSGalleryWorkspace
+
+- [ ] Commands by name on Windows: one user `PSModulePath` entry for
+      `<checkout>\packages\psgallery`, kept as an intent.d registry leg.
+      Deferred 2026-12-21 (agent standing, vetoable): no consumer needs a
+      name yet, since stubs import by checkout path; and the costs are
+      standing ones -- every PowerShell session's module lookup reads the
+      `\\wsl.localhost` share (starting a stopped WSL, or stalling), and
+      Windows PowerShell stops adding its default user module path unless
+      the leg lists it. Do it when a Windows-side caller wants a module by
+      name. Plan: `~/.claude/plans/6701dad8-a6b2-4e95-b824-0eb88d6e4bdb-drafts/bukzor-tools-psgallery.md`,
+      increment 6.
+- [ ] Publish to the PowerShell Gallery? Not now (agent standing, 2026-12-21); the same
+      plan's increment 9 is the recipe if that changes.

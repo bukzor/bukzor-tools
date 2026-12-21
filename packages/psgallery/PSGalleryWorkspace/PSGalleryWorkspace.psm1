@@ -130,10 +130,10 @@ function Test-PSGalleryWorkspace {
     The repo root. Defaults to the current location.
 
     .PARAMETER PowerShell
-    The PowerShell the workspace's code targets: '5.1' (Windows PowerShell,
-    powershell.exe) or '7' (pwsh.exe). Tests run there, relaunching this
-    command in it when the current session is the other one, and lint checks
-    syntax against it.
+    The PowerShell the workspace's code targets: '7' (pwsh.exe, the
+    default) or '5.1' (Windows PowerShell, powershell.exe). Tests run there,
+    relaunching this command in it when the current session is the other
+    one, and lint checks syntax against it.
 
     .PARAMETER LintExclude
     Wildcard patterns on full paths of files not to lint.
@@ -144,7 +144,7 @@ function Test-PSGalleryWorkspace {
         [Parameter(Position = 0)]
         [string]$Path = (Get-Location).ProviderPath,
         [ValidateSet('5.1', '7')]
-        [string]$PowerShell = '5.1',
+        [string]$PowerShell = '7',
         [string[]]$LintExclude = @()
     )
     $ErrorActionPreference = 'Stop'

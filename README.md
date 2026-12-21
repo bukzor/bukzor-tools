@@ -83,16 +83,16 @@ pre-commit run --all-files
 ### psgallery
 
 No uv and no Python. Tests run on the PowerShell a repo's code targets,
-which its stub declares to `Test-PSGalleryWorkspace -PowerShell`: `5.1`
-(the default, Windows PowerShell) or `7`. PowerShell 7
+which its stub declares to `Test-PSGalleryWorkspace -PowerShell`: `7`
+(the default) or `5.1` (Windows PowerShell). PowerShell 7
 (`winget install --id Microsoft.PowerShell`) also fetches the dev tools
 pinned in `requirements.psd1`, once, into
 `%LOCALAPPDATA%\PSGalleryWorkspace\tools`. `PSGalleryWorkspace` itself
 runs on both, so ci tests it on both:
 
 ```bash
-./lint-and-test-powershell.ps1                 # from WSL: on 5.1
-./lint-and-test-powershell.ps1 -PowerShell 7   # on 7
+./lint-and-test-powershell.ps1                   # from WSL: on 7
+./lint-and-test-powershell.ps1 -PowerShell 5.1   # on 5.1
 ```
 
 ## Adding a tool

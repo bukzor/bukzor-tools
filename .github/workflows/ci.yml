@@ -25,7 +25,8 @@ jobs:
         powershell: ["5.1", "7"]
     steps:
       - uses: actions/checkout@v4
-      # The image's PowerShell 7 fetches the pinned dev tools; the tests run
-      # on the matrix's PowerShell. No uv, no Python.
+      # The image's PowerShell 7 runs the stub, as its shebang does locally,
+      # and fetches the pinned dev tools; the tests run on the matrix's
+      # PowerShell. No uv, no Python.
       - run: ./lint-and-test-powershell.ps1 -PowerShell ${{ matrix.powershell }}
-        shell: powershell
+        shell: pwsh

@@ -51,8 +51,9 @@ repos:
         language: fail
         files: '^packages/(?!pypi/|psgallery/)'
 
-      # Windows PowerShell 5.1 runs it, so on WSL this goes through
-      # interop; the ci `pypi` job (ubuntu) skips it, the `psgallery` job runs it.
+      # PowerShell 7 on Windows runs it (its shebang is pwsh), so on WSL this
+      # goes through interop; the ci `pypi` job (ubuntu) skips it, the
+      # `psgallery` job runs it.
       - id: psgallery
         name: lint-and-test-powershell
         entry: ./lint-and-test-powershell.ps1
